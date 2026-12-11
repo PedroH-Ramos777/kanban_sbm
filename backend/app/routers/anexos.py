@@ -1,0 +1,179 @@
+"""
+================================================================================
+routers/anexos.py — Upload Seguro e Visualização Inline de Desenhos em PDF
+================================================================================
+Responsabilidade:
+    Gerenciar os arquivos PDF anexados às Ordens de Produção:
+      - POST   /api/ops/{op_id}/anexos     -> valida e salva o PDF no disco.
+      - GET    /api/anexos/{anexo_id}/visualizar -> serve com `Content-Disposition: inline`.
+      - DELETE /api/anexos/{anexo_id}      -> remove registro do banco e do disco.
+
+Segurança e parâmetros ajustáveis:
+    - O tamanho máximo é controlado por `MAX_PDF_SIZE_MB` no `.env` (padrão 25 MB).
+    - Valida extensão `.pdf` e cabeçalho binário `%PDF` para evitar envio de
+      arquivos inválidos renomeados.
+================================================================================
+"""
+
+from pathlib import Path
+import re
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.database import get_db
+from app.models import AnexoOP, OrdemProducao
+from app.realtime import gerenciador_sse
+from app.schemas import AnexoOPResponse
+
+router = APIRouter(tags=["Anexos PDF"])
+
+# Tamanho do bloco de leitura durante o upload (1 MB) para economizar memória
+TAMANHO_BLOCO_LEITURA = 1024 * 1024
+
+
+def _sanitizar_nome_cabecalho(nome_original: str) -> str:
+    """Limpa aspas e caracteres especiais para usar no header Content-Disposition."""
+    nome_base = Path(nome_original).name
+    nome_limpo = re.sub(r'[^A-Za-z0-9._\- ()]', "_", nome_base)
+    return nome_limpo or "desenho_tecnico.pdf"
+
+
+def _resolver_caminho_seguro(caminho_arquivo: str) -> Path:
+    """
+    Garante que o arquivo acessado esteja estritamente dentro de `STORAGE_PDF_DIR`
+    (proteção contra path traversal).
+    """
+    pasta_base = settings.pdf_storage_path.resolve()
+    destino = (pasta_base / caminho_arquivo).resolve()
+    if pasta_base not in destino.parents:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Caminho de anexo inválido.",
+        )
+    return destino
+
+
+@router.post(
+    "/api/ops/{op_id}/anexos",
+    response_model=AnexoOPResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def enviar_anexo_pdf(
+    op_id: int,
+    arquivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    """Recebe um desenho técnico em PDF, valida e vincula à OP."""
+    op = db.get(OrdemProducao, op_id)
+    if not op:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Ordem de Produção #{op_id} não encontrada.",
+        )
+
+    nome_original = Path(arquivo.filename or "documento.pdf").name
+    if not nome_original.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Apenas arquivos com extensão .pdf são permitidos.",
+        )
+
+    # Lê o arquivo em blocos respeitando o limite MAX_PDF_SIZE_MB do .env
+    limite_bytes = settings.max_pdf_size_bytes
+    partes: list[bytes] = []
+    total_lido = 0
+
+    while True:
+        bloco = await arquivo.read(TAMANHO_BLOCO_LEITURA)
+        if not bloco:
+            break
+        total_lido += len(bloco)
+        if total_lido > limite_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail=f"O arquivo excede o limite máximo de {settings.MAX_PDF_SIZE_MB} MB.",
+            )
+        partes.append(bloco)
+
+    conteudo = b"".join(partes)
+    if not conteudo.startswith(b"%PDF"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Arquivo inválido: o conteúdo não corresponde a um PDF válido.",
+        )
+
+    nome_em_disco = f"op{op_id}_{uuid4().hex}.pdf"
+    caminho_destino = _resolver_caminho_seguro(nome_em_disco)
+    caminho_destino.write_bytes(conteudo)
+
+    anexo = AnexoOP(
+        op_id=op_id,
+        nome_original=nome_original[:255],
+        caminho_arquivo=nome_em_disco,
+    )
+    db.add(anexo)
+    db.commit()
+    db.refresh(anexo)
+
+    gerenciador_sse.publicar("anexo_adicionado", {"op_id": op_id, "anexo_id": anexo.id})
+    return anexo
+
+
+@router.get("/api/anexos/{anexo_id}/visualizar")
+def visualizar_anexo_pdf(anexo_id: int, db: Session = Depends(get_db)):
+    """
+    Entrega o PDF com `Content-Disposition: inline` para abertura direta
+    dentro do modal na tela de operação (`/operacao`).
+    """
+    anexo = db.get(AnexoOP, anexo_id)
+    if not anexo:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Anexo não encontrado.",
+        )
+
+    caminho_arquivo = _resolver_caminho_seguro(anexo.caminho_arquivo)
+    if not caminho_arquivo.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Arquivo PDF não localizado no armazenamento local.",
+        )
+
+    nome_seguro = _sanitizar_nome_cabecalho(anexo.nome_original)
+    return FileResponse(
+        path=caminho_arquivo,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{nome_seguro}"',
+        },
+    )
+
+
+@router.delete("/api/anexos/{anexo_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remover_anexo_pdf(anexo_id: int, db: Session = Depends(get_db)):
+    """Remove o anexo do banco de dados e apaga o PDF correspondente do disco."""
+    anexo = db.get(AnexoOP, anexo_id)
+    if not anexo:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Anexo não encontrado.",
+        )
+
+    op_id = anexo.op_id
+    caminho_arquivo = _resolver_caminho_seguro(anexo.caminho_arquivo)
+
+    db.delete(anexo)
+    db.commit()
+
+    try:
+        if caminho_arquivo.is_file():
+            caminho_arquivo.unlink()
+    except OSError:
+        pass
+
+    gerenciador_sse.publicar("anexo_removido", {"op_id": op_id, "anexo_id": anexo_id})
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

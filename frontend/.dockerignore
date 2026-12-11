@@ -1,0 +1,5 @@
+# Ignora dependências e builds do host Windows para garantir build limpo no container Linux
+node_modules
+dist
+.vite
+npm-debug.log*

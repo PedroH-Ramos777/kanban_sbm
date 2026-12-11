@@ -1,0 +1,113 @@
+"""
+================================================================================
+config.py — Configurações Centrais da Aplicação (Leitura do .env)
+================================================================================
+Responsabilidade:
+    Carregar e validar as variáveis de ambiente (.env) usadas no backend.
+
+Onde alterar parâmetros comuns:
+    - Para mudar limites de PDF, dias de atenção ou banco de dados, edite o
+      arquivo `.env` na raiz do projeto (não precisa alterar este código).
+    - Caso queira mudar valores padrão caso não exista `.env`, ajuste os
+      atributos da classe `Settings` abaixo.
+================================================================================
+"""
+
+from pathlib import Path
+from zoneinfo import ZoneInfo
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Caminho absoluto da raiz do backend (pasta `backend/`) e da raiz do repositório
+BASE_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = BASE_DIR.parent
+
+
+class Settings(BaseSettings):
+    """Configurações tipadas carregadas do ambiente e do arquivo .env."""
+
+    # String de conexão do SQLAlchemy.
+    # No Docker Compose aponta para o serviço "db" (PostgreSQL).
+    # Em desenvolvimento local sem Docker, altere no .env para @localhost:5432
+    # ou use sqlite:///./kanban_local.db apenas para testes rápidos.
+    DATABASE_URL: str = (
+        "postgresql+psycopg://sbm_admin:troque_esta_senha_local@localhost:5432/sbm_kanban"
+    )
+
+    # Fuso horário oficial da fábrica (Conde - PB).
+    # Essencial para definir corretamente o que é "hoje" no semáforo de entrega.
+    TZ: str = "America/Fortaleza"
+
+    # Pasta onde os arquivos PDF dos desenhos técnicos serão armazenados.
+    # No Docker, equivale ao volume mapeado em /app/storage/pdfs.
+    # Se usar caminho relativo fora do Docker, será resolvido a partir da raiz do projeto.
+    STORAGE_PDF_DIR: str = str(REPO_ROOT / "storage" / "pdfs")
+
+    # Limite máximo permitido por arquivo PDF enviado (em Megabytes).
+    # Lembre-se de manter este número igual ao `client_max_body_size` do Nginx.
+    MAX_PDF_SIZE_MB: int = 25
+
+    # Limiar de dias úteis para o semáforo ficar Amarelo ("Em Atenção").
+    # Exemplo: com valor 3:
+    #   > 3 dias úteis = Verde (Em Dia)
+    #   1 a 3 dias úteis = Amarelo (Em Atenção)
+    #   0 dias úteis = Laranja (Entrega Hoje)
+    #   < 0 dias úteis = Vermelho (Atrasado)
+    DIAS_UTEIS_ATENCAO: int = 3
+
+    # Origens permitidas no CORS (separadas por vírgula) durante desenvolvimento local.
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    # Procura o arquivo .env tanto na pasta atual quanto na raiz do repositório.
+    model_config = SettingsConfigDict(
+        env_file=(str(REPO_ROOT / ".env"), ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def normalizar_driver_postgres(cls, valor: str) -> str:
+        """
+        Provedores de nuvem (Railway, Render) entregam a URL como `postgres://`
+        ou `postgresql://`. Como o backend usa `psycopg` v3 (e não psycopg2),
+        garantimos o prefixo `postgresql+psycopg://` automaticamente.
+        """
+        if not isinstance(valor, str):
+            return valor
+        if valor.startswith("postgres://"):
+            return "postgresql+psycopg://" + valor[len("postgres://"):]
+        if valor.startswith("postgresql://"):
+            return "postgresql+psycopg://" + valor[len("postgresql://"):]
+        return valor
+
+    @property
+    def timezone(self) -> ZoneInfo:
+        """Retorna o objeto ZoneInfo correspondente ao fuso configurado."""
+        return ZoneInfo(self.TZ)
+
+    @property
+    def max_pdf_size_bytes(self) -> int:
+        """Converte o limite de MB para bytes para validação de upload."""
+        return self.MAX_PDF_SIZE_MB * 1024 * 1024
+
+    @property
+    def pdf_storage_path(self) -> Path:
+        """
+        Retorna o Path absoluto da pasta de PDFs e garante que ela exista no disco.
+        Se STORAGE_PDF_DIR for relativo, resolve a partir da raiz do repositório.
+        """
+        caminho = Path(self.STORAGE_PDF_DIR)
+        if not caminho.is_absolute():
+            caminho = (REPO_ROOT / caminho).resolve()
+        caminho.mkdir(parents=True, exist_ok=True)
+        return caminho
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """Converte a string CORS_ORIGINS em lista limpa de URLs."""
+        return [item.strip() for item in self.CORS_ORIGINS.split(",") if item.strip()]
+
+
+# Instância única compartilhada por todo o backend
+settings = Settings()

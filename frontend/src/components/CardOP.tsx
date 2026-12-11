@@ -1,0 +1,268 @@
+/**
+ * =============================================================================
+ * components/CardOP.tsx — Card Padrão de Ordem de Produção (/tv e /operacao)
+ * =============================================================================
+ * Responsabilidade:
+ *   Renderizar cada Ordem de Produção seguindo exatamente a anatomia do
+ *   Design System industrial claro (`bg-white`, `border-slate-200`, `rounded-md`):
+ *     1. Barra lateral colorida pelo status macro (`slate-300`, `orange-500`, `emerald-500`).
+ *     2. Topo: Código da OP + Barra de progresso e % (em FAZENDO/FEITO) + Badge de prazo.
+ *     3. Corpo: Cliente, Peças (todos os itens sem corte), Entrega e Observações.
+ *     4. Rodapé: Badges com o nome completo dos 4 setores (Modelagem, Fundição,
+ *        Acabamento e Pintura), onde a cor indica o andamento:
+ *          - Cinza   = Pendente
+ *          - Laranja = Em Andamento
+ *          - Verde   = Concluído
+ *        Na tela `/operacao`, os badges são clicáveis para avançar o setor e
+ *        há botões discretos para ver PDFs anexados, editar e excluir a OP.
+ * =============================================================================
+ */
+
+import {
+  Box,
+  Calendar,
+  FileText,
+  Loader2,
+  Paperclip,
+  Pencil,
+  Trash2,
+  Users,
+} from "lucide-react";
+
+import {
+  LABELS_STATUS_ETAPA,
+  NOMES_SETORES,
+  type AnexoOP,
+  type OrdemProducao,
+  type SetorProducao,
+  type StatusEtapa,
+} from "../types/op";
+import {
+  ESTILOS_BADGE_PRAZO,
+  ESTILOS_MINI_ETAPA,
+  ESTILOS_STATUS_MACRO,
+  formatarDataBR,
+  proximoStatusEtapa,
+} from "../utils/formatters";
+
+interface CardOPProps {
+  op: OrdemProducao;
+  variante: "tv" | "operacao";
+  setorAtualizando?: SetorProducao | null;
+  onAvancarEtapa?: (opId: number, setor: SetorProducao, novoStatus: StatusEtapa) => void;
+  onEditar?: (op: OrdemProducao) => void;
+  onExcluir?: (op: OrdemProducao) => void;
+  onVisualizarPDF?: (anexo: AnexoOP) => void;
+}
+
+export function CardOP({
+  op,
+  variante,
+  setorAtualizando = null,
+  onAvancarEtapa,
+  onEditar,
+  onExcluir,
+  onVisualizarPDF,
+}: CardOPProps) {
+  const ehTV = variante === "tv";
+  const estiloMacro = ESTILOS_STATUS_MACRO[op.status_macro];
+  const ehConcluida = op.status_macro === "concluida";
+  const ehEmProducao = op.status_macro === "em_producao";
+
+  // Conforme o Design System, a barra de progresso aparece em FAZENDO e FEITO
+  const mostrarProgresso = ehEmProducao || ehConcluida;
+
+  // Na TV os mini-badges dos setores ficam obrigatórios em FAZENDO (mantendo FAZER e FEITO limpos).
+  // Na Operação ficam visíveis em todos os cards para permitir avançar/reverter qualquer OP.
+  const mostrarMiniSetores = !ehTV || ehEmProducao;
+
+  // Formata a lista de peças no padrão compacto do guia: "SBM-600 Espuma (20 un.), ..."
+  const resumoPecas = op.itens
+    .map((item) => `${item.produto} (${item.quantidade} un.)`)
+    .join(", ");
+
+  // Texto e estilo do badge de prazo no topo direito
+  const classeBadgePrazo = ehConcluida
+    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+    : ESTILOS_BADGE_PRAZO[op.semaforo.cor];
+
+  const textoBadgePrazo = ehConcluida
+    ? op.data_conclusao
+      ? `Concluída ${formatarDataBR(op.data_conclusao)}`
+      : "Concluída"
+    : op.semaforo.texto;
+
+  return (
+    <article className="flex overflow-hidden rounded-md border border-slate-200 bg-white shadow-xs">
+      {/* 1. Barra Lateral Colorida (status macro) */}
+      <div className={`w-1.5 shrink-0 ${estiloMacro.barraLateral}`} />
+
+      {/* 2. Conteúdo Principal */}
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-3.5">
+        {/* Linha Superior: Código OP + Barra de Progresso + % + Badge de Prazo + Ações */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <span
+              className={`shrink-0 rounded border px-2 py-0.5 text-sm font-bold tabular-nums ${estiloMacro.badgeCodigo}`}
+            >
+              {op.codigo_op}
+            </span>
+
+            {mostrarProgresso && (
+              <>
+                <div className="h-2 min-w-[56px] max-w-[140px] flex-1 overflow-hidden rounded-full bg-slate-200">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${estiloMacro.barraProgresso}`}
+                    style={{
+                      width: `${Math.min(100, Math.max(0, op.avanco_percentual))}%`,
+                    }}
+                  />
+                </div>
+                <span className="shrink-0 text-sm font-bold tabular-nums text-slate-800">
+                  {op.avanco_percentual}%
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Na TV exibe apenas um selo discreto indicando anexo PDF */}
+            {ehTV && op.possui_anexo && (
+              <span
+                title="OP possui desenho técnico em PDF"
+                className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600"
+              >
+                <Paperclip className="h-3 w-3" />
+                {op.total_anexos > 1 ? `${op.total_anexos} PDFs` : "PDF"}
+              </span>
+            )}
+
+            <span
+              className={`whitespace-nowrap rounded border px-2 py-0.5 text-xs font-semibold ${classeBadgePrazo}`}
+            >
+              {textoBadgePrazo}
+            </span>
+
+            {/* Ícones discretos de edição/exclusão no canto superior direito da tela /operacao */}
+            {!ehTV && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onEditar?.(op)}
+                  className="rounded p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                  title="Editar OP"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onExcluir?.(op)}
+                  className="rounded p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                  title="Excluir OP"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Corpo: Cliente, Peças e Entrega */}
+        <div className="space-y-1 text-sm">
+          <div className="flex items-start gap-2 text-slate-800">
+            <Users className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+            <span className="shrink-0 font-medium text-slate-500">Cliente:</span>
+            <span className="font-semibold text-slate-900 break-words">
+              {op.cliente}
+            </span>
+          </div>
+
+          <div className="flex items-start gap-2 text-slate-800">
+            <Box className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+            <span className="shrink-0 font-medium text-slate-500">Peças:</span>
+            <span className="leading-snug text-slate-700 break-words">
+              {resumoPecas}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 text-slate-800">
+            <Calendar className="h-4 w-4 shrink-0 text-slate-400" />
+            <span className="font-medium text-slate-500">Entrega:</span>
+            <span className="font-semibold tabular-nums text-slate-900">
+              {formatarDataBR(op.data_entrega)}
+            </span>
+          </div>
+        </div>
+
+        {/* Observação completa quando preenchida */}
+        {op.observacoes && (
+          <p className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600 break-words">
+            <span className="font-semibold text-slate-700">Obs.: </span>
+            {op.observacoes}
+          </p>
+        )}
+
+        {/* Rodapé: Nome completo dos 4 setores (cor indica Pendente/Em Andamento/Concluído) */}
+        {(mostrarMiniSetores || (!ehTV && op.anexos.length > 0)) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            {mostrarMiniSetores && (
+              <div className="flex flex-wrap gap-1.5">
+                {op.etapas.map((etapa) => {
+                  const rotuloSetor = NOMES_SETORES[etapa.setor] ?? etapa.setor;
+                  const rotuloStatus = LABELS_STATUS_ETAPA[etapa.status] ?? etapa.status;
+                  const classeBadge = ESTILOS_MINI_ETAPA[etapa.status];
+                  const carregando = setorAtualizando === etapa.setor;
+                  const proximo = proximoStatusEtapa(etapa.status);
+
+                  if (ehTV) {
+                    return (
+                      <span
+                        key={etapa.id}
+                        className={`rounded border px-2 py-0.5 text-xs font-semibold ${classeBadge}`}
+                        title={`${rotuloSetor}: ${rotuloStatus}`}
+                      >
+                        {rotuloSetor}
+                      </span>
+                    );
+                  }
+
+                  return (
+                    <button
+                      key={etapa.id}
+                      type="button"
+                      disabled={carregando}
+                      onClick={() => onAvancarEtapa?.(op.id, etapa.setor, proximo)}
+                      title={`${rotuloSetor} (${rotuloStatus}) — clique para mudar para "${LABELS_STATUS_ETAPA[proximo]}"`}
+                      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-semibold transition hover:brightness-95 active:scale-[0.98] disabled:opacity-60 ${classeBadge}`}
+                    >
+                      {carregando && <Loader2 className="h-3 w-3 animate-spin" />}
+                      {rotuloSetor}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Botões discretos "Ver PDF" exclusivos de /operacao */}
+            {!ehTV && op.anexos.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1">
+                {op.anexos.map((anexo, idx) => (
+                  <button
+                    key={anexo.id}
+                    type="button"
+                    onClick={() => onVisualizarPDF?.(anexo)}
+                    title={`Abrir desenho técnico: ${anexo.nome_original}`}
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    <FileText className="h-3 w-3 text-orange-600" />
+                    {op.anexos.length === 1 ? "Ver PDF" : `PDF ${idx + 1}`}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}

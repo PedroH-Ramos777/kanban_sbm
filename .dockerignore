@@ -1,0 +1,14 @@
+# Contexto ignorado ao construir o Dockerfile raiz na nuvem (Railway / Render)
+.git
+.env
+backend/.venv
+backend/__pycache__
+backend/.pytest_cache
+frontend/node_modules
+frontend/dist
+frontend/.vite
+e2e/node_modules
+e2e/test-results
+e2e/playwright-report
+storage/pdfs/*
+!storage/pdfs/.gitkeep

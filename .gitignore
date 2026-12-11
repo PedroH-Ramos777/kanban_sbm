@@ -1,0 +1,36 @@
+# ==============================================================================
+# .gitignore — Kanban & Painel de Produção SBM Fundição
+# Define quais arquivos locais, caches e artefatos não devem ir para o Git.
+# ==============================================================================
+
+# Variáveis de ambiente com senhas reais (versionar apenas .env.example)
+.env
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+*.sqlite3
+*.db
+
+# Frontend / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+npm-debug.log*
+
+# Armazenamento local de PDFs (mantém a pasta no repositório via .gitkeep)
+storage/pdfs/*
+!storage/pdfs/.gitkeep
+
+# Sistema Operacional / IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
