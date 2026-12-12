@@ -18,9 +18,11 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.auth import exigir_acesso_leitura_tv, exigir_admin, obter_usuario_atual
 from app.config import settings
 from app.database import Base, get_db
 from app.main import app
+from app.models import PerfilUsuario, Usuario
 
 
 def _criar_cliente_teste():
@@ -46,7 +48,18 @@ def _criar_cliente_teste():
         finally:
             db.close()
 
+    usuario_teste = Usuario(
+        id=1,
+        nome="Admin Teste",
+        email="admin@teste.local",
+        senha_hash="x",
+        perfil=PerfilUsuario.ADMIN.value,
+        ativo=True,
+    )
     app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[obter_usuario_atual] = lambda: usuario_teste
+    app.dependency_overrides[exigir_admin] = lambda: usuario_teste
+    app.dependency_overrides[exigir_acesso_leitura_tv] = lambda: None
     return TestClient(app)
 
 

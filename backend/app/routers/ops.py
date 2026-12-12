@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
+from app.auth import exigir_acesso_leitura_tv, exigir_admin, obter_usuario_atual
 from app.config import settings
 from app.database import get_db
 from app.models import (
@@ -98,6 +99,7 @@ def listar_ops(
         default=None,
         description="Busca parcial por código da OP, cliente ou produto.",
     ),
+    _acesso: None = Depends(exigir_acesso_leitura_tv),
     db: Session = Depends(get_db),
 ):
     """Lista OPs ordenadas pela data de entrega mais urgente."""
@@ -126,7 +128,11 @@ def listar_ops(
 
 
 @router.post("", response_model=OPResponse, status_code=status.HTTP_201_CREATED)
-def criar_op(payload: OPCreate, db: Session = Depends(get_db)):
+def criar_op(
+    payload: OPCreate,
+    _admin=Depends(exigir_admin),
+    db: Session = Depends(get_db),
+):
     """Cadastra uma nova OP com seus itens e inicializa os 4 setores como `pendente`."""
     codigo = payload.codigo_op or gerar_proximo_codigo_op(db)
 
@@ -171,7 +177,11 @@ def criar_op(payload: OPCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/{op_id}", response_model=OPResponse)
-def obter_op(op_id: int, db: Session = Depends(get_db)):
+def obter_op(
+    op_id: int,
+    _usuario=Depends(obter_usuario_atual),
+    db: Session = Depends(get_db),
+):
     """Retorna os detalhes completos de uma OP específica."""
     op = carregar_op_completa(db, op_id)
     feriados = carregar_feriados(db)
@@ -179,7 +189,12 @@ def obter_op(op_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/{op_id}", response_model=OPResponse)
-def atualizar_op(op_id: int, payload: OPUpdate, db: Session = Depends(get_db)):
+def atualizar_op(
+    op_id: int,
+    payload: OPUpdate,
+    _admin=Depends(exigir_admin),
+    db: Session = Depends(get_db),
+):
     """Atualiza os dados gerais e a lista de itens de uma OP existente."""
     op = carregar_op_completa(db, op_id)
 
@@ -222,6 +237,7 @@ def atualizar_etapa_op(
     op_id: int,
     setor: SetorProducao,
     payload: EtapaOPUpdate,
+    _usuario=Depends(obter_usuario_atual),
     db: Session = Depends(get_db),
 ):
     """
@@ -262,7 +278,11 @@ def atualizar_etapa_op(
 
 
 @router.delete("/{op_id}", status_code=status.HTTP_204_NO_CONTENT)
-def excluir_op(op_id: int, db: Session = Depends(get_db)):
+def excluir_op(
+    op_id: int,
+    _admin=Depends(exigir_admin),
+    db: Session = Depends(get_db),
+):
     """Remove a OP, seus registros vinculados e os arquivos PDF físicos no disco."""
     op = carregar_op_completa(db, op_id)
 

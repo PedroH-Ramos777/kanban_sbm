@@ -14,6 +14,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
+from app.auth import exigir_acesso_leitura_tv, exigir_admin
 from app.database import get_db
 from app.models import Feriado
 from app.realtime import gerenciador_sse
@@ -23,13 +24,20 @@ router = APIRouter(prefix="/api/feriados", tags=["Feriados"])
 
 
 @router.get("", response_model=list[FeriadoResponse])
-def listar_feriados(db: Session = Depends(get_db)):
+def listar_feriados(
+    _acesso: None = Depends(exigir_acesso_leitura_tv),
+    db: Session = Depends(get_db),
+):
     """Lista todos os feriados cadastrados em ordem cronológica."""
     return db.query(Feriado).order_by(Feriado.data.asc()).all()
 
 
 @router.post("", response_model=FeriadoResponse, status_code=status.HTTP_201_CREATED)
-def cadastrar_feriado(payload: FeriadoCreate, db: Session = Depends(get_db)):
+def cadastrar_feriado(
+    payload: FeriadoCreate,
+    _admin=Depends(exigir_admin),
+    db: Session = Depends(get_db),
+):
     """Cadastra uma nova data de feriado e notifica a TV para recalcular prazos."""
     existente = db.get(Feriado, payload.data)
     if existente:
@@ -48,7 +56,11 @@ def cadastrar_feriado(payload: FeriadoCreate, db: Session = Depends(get_db)):
 
 
 @router.delete("/{data_feriado}", status_code=status.HTTP_204_NO_CONTENT)
-def remover_feriado(data_feriado: date, db: Session = Depends(get_db)):
+def remover_feriado(
+    data_feriado: date,
+    _admin=Depends(exigir_admin),
+    db: Session = Depends(get_db),
+):
     """Remove um feriado pelo formato YYYY-MM-DD e notifica a TV."""
     feriado = db.get(Feriado, data_feriado)
     if not feriado:

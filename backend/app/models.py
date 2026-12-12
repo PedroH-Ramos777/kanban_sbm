@@ -20,7 +20,7 @@ Onde alterar se precisar:
 from datetime import date, datetime
 from enum import Enum
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.config import settings
@@ -60,6 +60,13 @@ class StatusEtapa(str, Enum):
     PENDENTE = "pendente"
     EM_ANDAMENTO = "em_andamento"
     CONCLUIDO = "concluido"
+
+
+class PerfilUsuario(str, Enum):
+    """Perfis de acesso (RBAC) para usuários autenticados na fábrica."""
+
+    ADMIN = "admin"
+    OPERADOR = "operador"
 
 
 # Ordem fixa de exibição dos setores nos cards e na tabela de etapas
@@ -205,3 +212,25 @@ class Feriado(Base):
 
     data: Mapped[date] = mapped_column(Date, primary_key=True)
     descricao: Mapped[str] = mapped_column(String(160), nullable=False)
+
+
+class Usuario(Base):
+    """Usuários autenticados para operar o Kanban (`/operacao`)."""
+
+    __tablename__ = "usuarios"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    nome: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(180), unique=True, nullable=False, index=True)
+    senha_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    perfil: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False,
+        default=PerfilUsuario.OPERADOR.value,
+    )
+    ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    criado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=agora_local,
+    )

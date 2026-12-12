@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFil
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from app.auth import exigir_admin, obter_usuario_atual
 from app.config import settings
 from app.database import get_db
 from app.models import AnexoOP, OrdemProducao
@@ -65,6 +66,7 @@ def _resolver_caminho_seguro(caminho_arquivo: str) -> Path:
 async def enviar_anexo_pdf(
     op_id: int,
     arquivo: UploadFile = File(...),
+    _admin=Depends(exigir_admin),
     db: Session = Depends(get_db),
 ):
     """Recebe um desenho técnico em PDF, valida e vincula à OP."""
@@ -124,7 +126,11 @@ async def enviar_anexo_pdf(
 
 
 @router.get("/api/anexos/{anexo_id}/visualizar")
-def visualizar_anexo_pdf(anexo_id: int, db: Session = Depends(get_db)):
+def visualizar_anexo_pdf(
+    anexo_id: int,
+    _usuario=Depends(obter_usuario_atual),
+    db: Session = Depends(get_db),
+):
     """
     Entrega o PDF com `Content-Disposition: inline` para abertura direta
     dentro do modal na tela de operação (`/operacao`).
@@ -154,7 +160,11 @@ def visualizar_anexo_pdf(anexo_id: int, db: Session = Depends(get_db)):
 
 
 @router.delete("/api/anexos/{anexo_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remover_anexo_pdf(anexo_id: int, db: Session = Depends(get_db)):
+def remover_anexo_pdf(
+    anexo_id: int,
+    _admin=Depends(exigir_admin),
+    db: Session = Depends(get_db),
+):
     """Remove o anexo do banco de dados e apaga o PDF correspondente do disco."""
     anexo = db.get(AnexoOP, anexo_id)
     if not anexo:

@@ -56,17 +56,22 @@ export function PainelTV() {
   const [tickCarrossel, setTickCarrossel] = useState(0);
   const [agora, setAgora] = useState(() => new Date());
 
+  const tvToken = useMemo(
+    () => new URLSearchParams(window.location.search).get("k") ?? undefined,
+    []
+  );
+
   const carregarDados = useCallback(async () => {
     try {
       setErro(null);
-      const lista = await listarOPs();
+      const lista = await listarOPs(undefined, tvToken);
       setOrdens(lista);
     } catch (err) {
       setErro(
         err instanceof Error ? err.message : "Sem comunicação com a API do Kanban."
       );
     }
-  }, []);
+  }, [tvToken]);
 
   // Carga inicial + atualização instantânea via SSE + recarga periódica de segurança
   useEffect(() => {
@@ -77,6 +82,7 @@ export function PainelTV() {
         carregarDados();
       },
       onStatusConexao: setStatusSSE,
+      tvToken,
     });
 
     const timerSeguranca = window.setInterval(

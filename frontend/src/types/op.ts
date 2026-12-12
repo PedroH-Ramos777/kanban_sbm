@@ -97,6 +97,22 @@ export interface Feriado {
   descricao: string;
 }
 
+export type PerfilUsuario = "admin" | "operador";
+
+export interface UsuarioLogado {
+  id: number;
+  nome: string;
+  email: string;
+  perfil: PerfilUsuario;
+  ativo: boolean;
+}
+
+export interface LoginResponse {
+  access_token: string;
+  token_type: string;
+  usuario: UsuarioLogado;
+}
+
 // -----------------------------------------------------------------------------
 // Rótulos legíveis para exibição nas telas
 // -----------------------------------------------------------------------------

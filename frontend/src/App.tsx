@@ -1,19 +1,15 @@
 /**
  * =============================================================================
- * App.tsx — Roteamento das Telas (/tv e /operacao)
- * =============================================================================
- * Responsabilidade:
- *   Direcionar o navegador conforme o caminho da URL:
- *     - `/tv`       -> Painel TV em tempo real (modo Kiosk)
- *     - `/operacao` -> Tela de Operação (cadastro, etapas, PDFs e feriados)
- *     - `/`         -> Redireciona para `/operacao`
+ * App.tsx — Roteamento e Proteção de Rotas (/login, /operacao, /tv)
  * =============================================================================
  */
 
 import { useEffect, useState } from "react";
 
+import { Login } from "./pages/Login";
 import { Operacao } from "./pages/Operacao";
 import { PainelTV } from "./pages/PainelTV";
+import { obterTokenJWT } from "./services/api";
 
 export function App() {
   const [caminho, setCaminho] = useState(() => window.location.pathname);
@@ -34,6 +30,30 @@ export function App() {
 
   if (caminho.startsWith("/tv")) {
     return <PainelTV />;
+  }
+
+  if (caminho.startsWith("/login")) {
+    return (
+      <Login
+        onLoginSucesso={() => {
+          window.history.replaceState(null, "", "/operacao");
+          setCaminho("/operacao");
+        }}
+      />
+    );
+  }
+
+  // Protege /operacao exigindo JWT salvo no navegador
+  if (!obterTokenJWT()) {
+    window.history.replaceState(null, "", "/login");
+    return (
+      <Login
+        onLoginSucesso={() => {
+          window.history.replaceState(null, "", "/operacao");
+          setCaminho("/operacao");
+        }}
+      />
+    );
   }
 
   return <Operacao />;

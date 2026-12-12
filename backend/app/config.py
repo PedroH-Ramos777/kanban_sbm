@@ -58,6 +58,14 @@ class Settings(BaseSettings):
     # Origens permitidas no CORS (separadas por vírgula) durante desenvolvimento local.
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # --- Autenticação JWT e RBAC (Etapa 1) ---
+    JWT_SECRET_KEY: str = "dev-secret-change-in-production-sbm-kanban-2026"
+    JWT_EXPIRE_MINUTES: int = 720  # 12 horas (turno completo)
+    ADMIN_USER: str = "admin@sbmfundicao.com.br"
+    ADMIN_PASSWORD: str = "admin123"
+    # Token fixo de leitura apenas para o Painel TV (/tv?k=<TV_READ_TOKEN>)
+    TV_READ_TOKEN: str = "sbm_fabrica_2026"
+
     # Procura o arquivo .env tanto na pasta atual quanto na raiz do repositório.
     model_config = SettingsConfigDict(
         env_file=(str(REPO_ROOT / ".env"), ".env"),

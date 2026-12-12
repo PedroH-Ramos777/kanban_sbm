@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from app.config import settings
-from app.routers import anexos, feriados, ops, painel
+from app.routers import anexos, auth, feriados, ops, painel
 
 app = FastAPI(
     title="API Kanban & Painel de Produção — SBM Fundição",
@@ -37,6 +37,7 @@ app.add_middleware(
 )
 
 # Registro das rotas da aplicação
+app.include_router(auth.router)
 app.include_router(ops.router)
 app.include_router(anexos.router)
 app.include_router(painel.router)

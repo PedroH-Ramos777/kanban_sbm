@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session, joinedload
 
+from app.auth import exigir_acesso_leitura_tv
 from app.database import get_db
 from app.models import OrdemProducao, StatusMacro
 from app.realtime import (
@@ -31,7 +32,10 @@ router = APIRouter(prefix="/api/painel", tags=["Painel TV"])
 
 
 @router.get("/tv", response_model=PainelTVResponse)
-def obter_dados_painel_tv(db: Session = Depends(get_db)):
+def obter_dados_painel_tv(
+    _acesso: None = Depends(exigir_acesso_leitura_tv),
+    db: Session = Depends(get_db),
+):
     """
     Retorna apenas OPs não concluídas, ordenadas por `data_entrega ASC`
     (ordens atrasadas aparecem sempre no topo).
@@ -52,7 +56,10 @@ def obter_dados_painel_tv(db: Session = Depends(get_db)):
 
 
 @router.get("/stream")
-async def stream_painel_tv(request: Request):
+async def stream_painel_tv(
+    request: Request,
+    _acesso: None = Depends(exigir_acesso_leitura_tv),
+):
     """
     Stream contínuo Server-Sent Events (SSE) consumido pelo `EventSource` da TV.
     Os headers abaixo impedem cache e buffering no Nginx da fábrica.

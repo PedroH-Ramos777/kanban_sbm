@@ -19,6 +19,10 @@ python-multipart>=0.0.17
 # Utilitário de fuso horário no Windows (garante America/Fortaleza mesmo sem tzdata do SO)
 tzdata>=2024.2
 
+# Autenticação JWT e hashing seguro de senhas (Etapa 1)
+PyJWT>=2.9.0
+bcrypt>=4.2.0
+
 # Testes automatizados locais
 pytest>=8.3.0
 httpx>=0.27.0

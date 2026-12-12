@@ -17,7 +17,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models import SetorProducao, StatusEtapa, StatusMacro
+from app.models import PerfilUsuario, SetorProducao, StatusEtapa, StatusMacro
 
 
 # ------------------------------------------------------------------------------
@@ -217,3 +217,36 @@ class FeriadoCreate(FeriadoBase):
 
 class FeriadoResponse(FeriadoBase):
     model_config = ConfigDict(from_attributes=True)
+
+
+# ------------------------------------------------------------------------------
+# Schemas de Autenticação e Usuários (Etapa 1)
+# ------------------------------------------------------------------------------
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=180)
+    senha: str = Field(..., min_length=1, max_length=128)
+
+
+class UsuarioCreate(BaseModel):
+    nome: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=3, max_length=180)
+    senha: str = Field(..., min_length=6, max_length=128)
+    perfil: PerfilUsuario = PerfilUsuario.OPERADOR
+
+
+class UsuarioResponse(BaseModel):
+    id: int
+    nome: str
+    email: str
+    perfil: PerfilUsuario
+    ativo: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    usuario: UsuarioResponse

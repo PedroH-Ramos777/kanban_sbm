@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import SessionLocal
-from app.models import Feriado
+from app.models import Feriado, PerfilUsuario, Usuario
 
 # ------------------------------------------------------------------------------
 # Feriados fixos (mês, dia): descrição
@@ -116,11 +116,39 @@ def seed_feriados(db: Session, anos: list[int] | None = None) -> int:
     return inseridos
 
 
+def seed_admin(db: Session) -> bool:
+    """
+    Cria o usuário administrador inicial a partir de `ADMIN_USER` e `ADMIN_PASSWORD`
+    caso ainda não exista no banco. Retorna True se criou um novo usuário.
+    """
+    from app.auth import gerar_hash_senha
+
+    email_admin = settings.ADMIN_USER.strip().lower()
+    existente = db.query(Usuario.id).filter(Usuario.email == email_admin).first()
+    if existente:
+        return False
+
+    admin = Usuario(
+        nome="Administrador SBM",
+        email=email_admin,
+        senha_hash=gerar_hash_senha(settings.ADMIN_PASSWORD),
+        perfil=PerfilUsuario.ADMIN.value,
+        ativo=True,
+    )
+    db.add(admin)
+    db.commit()
+    return True
+
+
 if __name__ == "__main__":
     # Garante execução manual direta: `python -m app.seed` dentro da pasta backend/
     sessao = SessionLocal()
     try:
         total = seed_feriados(sessao)
-        print(f"Seed de feriados concluído ({settings.TZ}): {total} novo(s) feriado(s) inserido(s).")
+        criou_admin = seed_admin(sessao)
+        print(
+            f"Seed concluído ({settings.TZ}): {total} novo(s) feriado(s), "
+            f"admin inicial {'criado' if criou_admin else 'já existente'}."
+        )
     finally:
         sessao.close()

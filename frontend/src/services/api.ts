@@ -1,27 +1,20 @@
 /**
  * =============================================================================
- * services/api.ts — Cliente HTTP e Conexão em Tempo Real (SSE)
- * =============================================================================
- * Responsabilidade:
- *   Centralizar todas as chamadas para a API `/api/*` e gerenciar o canal
- *   Server-Sent Events (`EventSource`) usado pelo Painel TV (`/tv`) e pela
- *   Tela de Operação (`/operacao`).
- *
- * Onde ajustar:
- *   - `API_BASE`: mantido vazio ("") para usar o proxy do Vite em dev e o
- *     Nginx em produção na mesma origem.
+ * services/api.ts — Cliente HTTP, Autenticação JWT e Conexão em Tempo Real (SSE)
  * =============================================================================
  */
 
 import type {
   AnexoOP,
   Feriado,
+  LoginResponse,
   OrdemProducao,
   OrdemProducaoPayload,
   PainelTVResponse,
   SetorProducao,
   StatusEtapa,
   StatusMacro,
+  UsuarioLogado,
 } from "../types/op";
 
 const rawApiUrl = (import.meta.env.VITE_API_URL ?? "").trim().replace(/\/$/, "");
@@ -31,7 +24,50 @@ const API_BASE = rawApiUrl
     : `https://${rawApiUrl}`
   : "";
 
+const CHAVE_TOKEN = "sbm_kanban_token";
+const CHAVE_USUARIO = "sbm_kanban_usuario";
+
+export function obterTokenJWT(): string | null {
+  return window.localStorage.getItem(CHAVE_TOKEN);
+}
+
+export function obterUsuarioLogado(): UsuarioLogado | null {
+  const bruto = window.localStorage.getItem(CHAVE_USUARIO);
+  if (!bruto) return null;
+  try {
+    return JSON.parse(bruto) as UsuarioLogado;
+  } catch {
+    return null;
+  }
+}
+
+export function salvarSessao(token: string, usuario: UsuarioLogado): void {
+  window.localStorage.setItem(CHAVE_TOKEN, token);
+  window.localStorage.setItem(CHAVE_USUARIO, JSON.stringify(usuario));
+}
+
+export function limparSessao(): void {
+  window.localStorage.removeItem(CHAVE_TOKEN);
+  window.localStorage.removeItem(CHAVE_USUARIO);
+}
+
+function cabecalhosAuth(extras?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = { ...(extras ?? {}) };
+  const token = obterTokenJWT();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 async function tratarResposta<T>(resposta: Response): Promise<T> {
+  if (resposta.status === 401 && !window.location.pathname.startsWith("/tv")) {
+    limparSessao();
+    if (!window.location.pathname.startsWith("/login")) {
+      window.location.href = "/login";
+    }
+  }
+
   if (!resposta.ok) {
     let mensagem = `Erro na comunicação com o servidor (${resposta.status}).`;
     try {
@@ -55,13 +91,31 @@ async function tratarResposta<T>(resposta: Response): Promise<T> {
 }
 
 // -----------------------------------------------------------------------------
+// Autenticação
+// -----------------------------------------------------------------------------
+
+export async function fazerLogin(email: string, senha: string): Promise<LoginResponse> {
+  const resp = await fetch(`${API_BASE}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, senha }),
+  });
+  const dados = await tratarResposta<LoginResponse>(resp);
+  salvarSessao(dados.access_token, dados.usuario);
+  return dados;
+}
+
+// -----------------------------------------------------------------------------
 // Ordens de Produção (OPs) e Etapas
 // -----------------------------------------------------------------------------
 
-export async function listarOPs(filtros?: {
-  status_macro?: StatusMacro | "todas";
-  busca?: string;
-}): Promise<OrdemProducao[]> {
+export async function listarOPs(
+  filtros?: {
+    status_macro?: StatusMacro | "todas";
+    busca?: string;
+  },
+  tvToken?: string
+): Promise<OrdemProducao[]> {
   const params = new URLSearchParams();
   if (filtros?.status_macro && filtros.status_macro !== "todas") {
     params.set("status_macro", filtros.status_macro);
@@ -69,17 +123,22 @@ export async function listarOPs(filtros?: {
   if (filtros?.busca && filtros.busca.trim()) {
     params.set("busca", filtros.busca.trim());
   }
+  if (tvToken) {
+    params.set("k", tvToken);
+  }
 
   const query = params.toString();
   const url = `${API_BASE}/api/ops${query ? `?${query}` : ""}`;
-  const resp = await fetch(url);
+  const resp = await fetch(url, {
+    headers: tvToken ? {} : cabecalhosAuth(),
+  });
   return tratarResposta<OrdemProducao[]>(resp);
 }
 
 export async function criarOP(payload: OrdemProducaoPayload): Promise<OrdemProducao> {
   const resp = await fetch(`${API_BASE}/api/ops`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: cabecalhosAuth({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload),
   });
   return tratarResposta<OrdemProducao>(resp);
@@ -91,7 +150,7 @@ export async function atualizarOP(
 ): Promise<OrdemProducao> {
   const resp = await fetch(`${API_BASE}/api/ops/${opId}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: cabecalhosAuth({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload),
   });
   return tratarResposta<OrdemProducao>(resp);
@@ -104,7 +163,7 @@ export async function atualizarEtapaOP(
 ): Promise<OrdemProducao> {
   const resp = await fetch(`${API_BASE}/api/ops/${opId}/etapas/${setor}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: cabecalhosAuth({ "Content-Type": "application/json" }),
     body: JSON.stringify({ status }),
   });
   return tratarResposta<OrdemProducao>(resp);
@@ -113,6 +172,7 @@ export async function atualizarEtapaOP(
 export async function excluirOP(opId: number): Promise<void> {
   const resp = await fetch(`${API_BASE}/api/ops/${opId}`, {
     method: "DELETE",
+    headers: cabecalhosAuth(),
   });
   return tratarResposta<void>(resp);
 }
@@ -127,18 +187,22 @@ export async function enviarAnexoPDF(opId: number, arquivo: File): Promise<Anexo
 
   const resp = await fetch(`${API_BASE}/api/ops/${opId}/anexos`, {
     method: "POST",
+    headers: cabecalhosAuth(),
     body: formData,
   });
   return tratarResposta<AnexoOP>(resp);
 }
 
 export function urlVisualizarAnexo(anexoId: number): string {
-  return `${API_BASE}/api/anexos/${anexoId}/visualizar`;
+  const token = obterTokenJWT();
+  const query = token ? `?token=${encodeURIComponent(token)}` : "";
+  return `${API_BASE}/api/anexos/${anexoId}/visualizar${query}`;
 }
 
 export async function removerAnexoPDF(anexoId: number): Promise<void> {
   const resp = await fetch(`${API_BASE}/api/anexos/${anexoId}`, {
     method: "DELETE",
+    headers: cabecalhosAuth(),
   });
   return tratarResposta<void>(resp);
 }
@@ -148,14 +212,16 @@ export async function removerAnexoPDF(anexoId: number): Promise<void> {
 // -----------------------------------------------------------------------------
 
 export async function listarFeriados(): Promise<Feriado[]> {
-  const resp = await fetch(`${API_BASE}/api/feriados`);
+  const resp = await fetch(`${API_BASE}/api/feriados`, {
+    headers: cabecalhosAuth(),
+  });
   return tratarResposta<Feriado[]>(resp);
 }
 
 export async function cadastrarFeriado(payload: Feriado): Promise<Feriado> {
   const resp = await fetch(`${API_BASE}/api/feriados`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: cabecalhosAuth({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload),
   });
   return tratarResposta<Feriado>(resp);
@@ -164,6 +230,7 @@ export async function cadastrarFeriado(payload: Feriado): Promise<Feriado> {
 export async function removerFeriado(dataISO: string): Promise<void> {
   const resp = await fetch(`${API_BASE}/api/feriados/${dataISO}`, {
     method: "DELETE",
+    headers: cabecalhosAuth(),
   });
   return tratarResposta<void>(resp);
 }
@@ -172,8 +239,11 @@ export async function removerFeriado(dataISO: string): Promise<void> {
 // Painel TV e Stream Tempo Real (SSE)
 // -----------------------------------------------------------------------------
 
-export async function obterPainelTV(): Promise<PainelTVResponse> {
-  const resp = await fetch(`${API_BASE}/api/painel/tv`);
+export async function obterPainelTV(tvToken?: string): Promise<PainelTVResponse> {
+  const query = tvToken ? `?k=${encodeURIComponent(tvToken)}` : "";
+  const resp = await fetch(`${API_BASE}/api/painel/tv${query}`, {
+    headers: tvToken ? {} : cabecalhosAuth(),
+  });
   return tratarResposta<PainelTVResponse>(resp);
 }
 
@@ -189,16 +259,17 @@ const EVENTOS_ATUALIZACAO_PAINEL = [
   "feriados_atualizados",
 ] as const;
 
-/**
- * Abre uma conexão SSE com `/api/painel/stream` e executa `onAtualizacao`
- * sempre que o servidor emitir uma alteração na fábrica.
- * Retorna uma função de limpeza para ser chamada no `useEffect`.
- */
 export function conectarStreamPainel(opcoes: {
   onAtualizacao: () => void;
   onStatusConexao?: (status: StatusConexaoSSE) => void;
+  tvToken?: string;
 }): () => void {
-  const fonte = new EventSource(`${API_BASE}/api/painel/stream`);
+  const params = new URLSearchParams();
+  if (opcoes.tvToken) {
+    params.set("k", opcoes.tvToken);
+  }
+  const query = params.toString();
+  const fonte = new EventSource(`${API_BASE}/api/painel/stream${query ? `?${query}` : ""}`);
 
   const lidarConectado = () => {
     opcoes.onStatusConexao?.("conectado");
@@ -219,8 +290,6 @@ export function conectarStreamPainel(opcoes: {
   };
 
   fonte.onerror = () => {
-    // O EventSource do navegador tenta reconectar automaticamente;
-    // apenas sinalizamos visualmente no topo da TV.
     opcoes.onStatusConexao?.("reconectando");
   };
 
