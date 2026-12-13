@@ -60,7 +60,7 @@ def test_fluxo_jwt_rbac_e_tv_token():
     try:
         hoje = date.today().isoformat()
 
-        # 1. Sem token deve retornar 401
+        # 1. Sem token deve bloquear escrita (401), mas leitura da TV é pública (200)
         assert (
             client.post(
                 "/api/ops",
@@ -73,7 +73,8 @@ def test_fluxo_jwt_rbac_e_tv_token():
             ).status_code
             == 401
         )
-        assert client.get("/api/ops").status_code == 401
+        assert client.get("/api/ops").status_code == 200
+        assert client.get("/api/painel/tv").status_code == 200
 
         # 2. Login do admin
         r_login = client.post(
@@ -142,12 +143,12 @@ def test_fluxo_jwt_rbac_e_tv_token():
         )
         assert client.delete(f"/api/ops/{op_id}", headers=headers_op).status_code == 403
 
-        # 5. TV com TV_READ_TOKEN lê normalmente, mas não escreve
-        assert client.get(f"/api/ops?k={settings.TV_READ_TOKEN}").status_code == 200
-        assert client.get(f"/api/painel/tv?k={settings.TV_READ_TOKEN}").status_code == 200
+        # 5. TV lê normalmente sem token, mas não escreve sem JWT
+        assert client.get("/api/ops").status_code == 200
+        assert client.get("/api/painel/tv").status_code == 200
         assert (
             client.patch(
-                f"/api/ops/{op_id}/etapas/modelagem?k={settings.TV_READ_TOKEN}",
+                f"/api/ops/{op_id}/etapas/modelagem",
                 json={"status": "concluido"},
             ).status_code
             == 401

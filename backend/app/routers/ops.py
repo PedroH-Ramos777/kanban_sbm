@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth import exigir_acesso_leitura_tv, exigir_admin, obter_usuario_atual
+from app.auth import exigir_admin, obter_usuario_atual
 from app.config import settings
 from app.database import get_db
 from app.models import (
@@ -99,7 +99,6 @@ def listar_ops(
         default=None,
         description="Busca parcial por código da OP, cliente ou produto.",
     ),
-    _acesso: None = Depends(exigir_acesso_leitura_tv),
     db: Session = Depends(get_db),
 ):
     """Lista OPs ordenadas pela data de entrega mais urgente."""
