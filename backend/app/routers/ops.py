@@ -438,16 +438,17 @@ async def enviar_logo_op(
 
 @router.get("/{op_id}/logo")
 def obter_logo_op(op_id: int, db: Session = Depends(get_db)):
-    """Serve a logomarca otimizada do disco local ou redireciona via URL assinada Supabase."""
+    """Serve a logomarca otimizada do disco local ou redireciona via URL assinada em nuvem."""
     op = db.get(OrdemProducao, op_id)
     if not op or not op.logo_nomenclatura_path:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Logomarca não encontrada.")
 
-    if settings.usar_supabase_storage:
+    if settings.usar_storage_nuvem:
         url_assinada = storage_provider.gerar_url_assinada(
             bucket=settings.SUPABASE_BUCKET_LOGOS,
             nome_arquivo=op.logo_nomenclatura_path,
             expiracao_segundos=3600,
+            prefixo_s3="logos",
         )
         return RedirectResponse(url=url_assinada, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
 

@@ -67,13 +67,22 @@ class Settings(BaseSettings):
     # URL oficial do frontend em produção (ex.: https://sbm-kanban.vercel.app)
     FRONTEND_URL: str = ""
 
-    # --- Supabase (Banco + Storage em Nuvem - Etapa 4) ---
-    # Se SUPABASE_URL e SUPABASE_SERVICE_KEY estiverem vazios, o sistema salva
-    # PDFs e logomarcas localmente em ./storage (modo On-Premise Docker).
+    # --- Armazenamento de Arquivos em Nuvem (Supabase - Etapa 4 / AWS S3 - Etapa 6A) ---
+    # STORAGE_PROVIDER pode ser "local", "supabase" ou "s3".
+    # Se vazio, detecta automaticamente: "s3" se AWS_BUCKET_NAME estiver definido,
+    # "supabase" se SUPABASE_URL/KEY estiverem definidos, ou "local" (Docker On-Premise).
+    STORAGE_PROVIDER: str = ""
+
     SUPABASE_URL: str = ""
     SUPABASE_SERVICE_KEY: str = ""
     SUPABASE_BUCKET_PDFS: str = "desenhos-op"
     SUPABASE_BUCKET_LOGOS: str = "logos-nomenclatura"
+
+    AWS_REGION: str = "sa-east-1"
+    AWS_ACCESS_KEY_ID: str = ""
+    AWS_SECRET_ACCESS_KEY: str = ""
+    AWS_BUCKET_NAME: str = ""
+    S3_ENDPOINT_URL: str = ""
 
     # --- Autenticação JWT e RBAC (Etapa 1) ---
     JWT_SECRET_KEY: str = "dev-secret-change-in-production-sbm-kanban-2026"
@@ -155,9 +164,33 @@ class Settings(BaseSettings):
         return origens
 
     @property
+    def provedor_storage_ativo(self) -> str:
+        """Retorna o provedor de armazenamento ativo: 'local', 'supabase' ou 's3'."""
+        explicito = self.STORAGE_PROVIDER.strip().lower()
+        if explicito in {"local", "supabase", "s3"}:
+            return explicito
+        if self.AWS_BUCKET_NAME.strip():
+            return "s3"
+        if self.SUPABASE_URL.strip() and self.SUPABASE_SERVICE_KEY.strip():
+            return "supabase"
+        return "local"
+
+    @property
     def usar_supabase_storage(self) -> bool:
-        """Retorna True quando o projeto estiver configurado para usar Supabase Storage."""
-        return bool(self.SUPABASE_URL.strip() and self.SUPABASE_SERVICE_KEY.strip())
+        """Retorna True quando o projeto estiver usando Supabase Storage."""
+        return self.provedor_storage_ativo == "supabase" and bool(
+            self.SUPABASE_URL.strip() and self.SUPABASE_SERVICE_KEY.strip()
+        )
+
+    @property
+    def usar_s3_storage(self) -> bool:
+        """Retorna True quando o projeto estiver usando AWS S3 ou Lightsail Object Storage."""
+        return self.provedor_storage_ativo == "s3" and bool(self.AWS_BUCKET_NAME.strip())
+
+    @property
+    def usar_storage_nuvem(self) -> bool:
+        """Retorna True quando arquivos devem ir para nuvem (S3/Lightsail ou Supabase)."""
+        return self.usar_s3_storage or self.usar_supabase_storage
 
     @property
     def admin_login_inicial(self) -> str:

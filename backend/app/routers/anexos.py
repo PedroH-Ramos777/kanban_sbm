@@ -160,11 +160,12 @@ def visualizar_anexo_pdf(
             detail="Anexo não encontrado.",
         )
 
-    if settings.usar_supabase_storage:
+    if settings.usar_storage_nuvem:
         url_assinada = storage_provider.gerar_url_assinada(
             bucket=settings.SUPABASE_BUCKET_PDFS,
             nome_arquivo=anexo.caminho_arquivo,
             expiracao_segundos=3600,
+            prefixo_s3="pdfs",
         )
         if formato == "json":
             return JSONResponse({"url": url_assinada, "expira_em_segundos": 3600})

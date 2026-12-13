@@ -27,8 +27,9 @@ bcrypt>=4.2.0
 Pillow>=11.0.0
 slowapi>=0.1.9
 
-# Integração com Supabase Storage na nuvem (Etapa 4)
+# Integração com armazenamento em nuvem (Etapa 4 Supabase / Etapa 6A AWS S3)
 supabase>=2.10.0
+boto3>=1.35.0
 
 # Testes automatizados locais
 pytest>=8.3.0
