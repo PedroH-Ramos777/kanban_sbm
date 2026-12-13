@@ -72,5 +72,10 @@ describe("Operacao", () => {
     expect(screen.getByText("OP-0002")).toBeInTheDocument();
     expect(screen.queryByText("OP-0001")).not.toBeInTheDocument();
     expect(screen.queryByText("OP-0003")).not.toBeInTheDocument();
+
+    // Confirma rodapé institucional LGPD e abertura do modal de privacidade
+    await user.click(screen.getByRole("button", { name: /Normas Internas e Privacidade/i }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText(/Rastreabilidade produtiva/i)).toBeInTheDocument();
   });
 });

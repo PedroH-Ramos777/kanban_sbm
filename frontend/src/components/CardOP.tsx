@@ -166,28 +166,31 @@ export function CardOP({
                   <button
                     type="button"
                     onClick={() => onVerHistorico(op)}
-                    className="rounded p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                    aria-label={`Ver histórico de alterações da ${op.codigo_op}`}
+                    className="inline-flex min-h-10 min-w-10 items-center justify-center rounded text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
                     title="Histórico de alterações"
                   >
-                    <History className="h-3.5 w-3.5" />
+                    <History className="h-4 w-4" />
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => onEditar?.(op)}
-                  className="rounded p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                  aria-label={`Editar ${op.codigo_op}`}
+                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
                   title="Editar OP"
                 >
-                  <Pencil className="h-3.5 w-3.5" />
+                  <Pencil className="h-4 w-4" />
                 </button>
                 {onExcluir && (
                   <button
                     type="button"
                     onClick={() => onExcluir(op)}
-                    className="rounded p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                    aria-label={`Excluir ${op.codigo_op}`}
+                    className="inline-flex min-h-10 min-w-10 items-center justify-center rounded text-slate-500 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
                     title="Excluir OP"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 )}
               </>
@@ -279,7 +282,7 @@ export function CardOP({
                       disabled={carregando}
                       onClick={() => onAvancarEtapa?.(op.id, etapa.setor, proximo)}
                       title={`${rotuloSetor} (${rotuloStatus}) — clique para mudar para "${LABELS_STATUS_ETAPA[proximo]}"`}
-                      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-semibold transition hover:brightness-95 active:scale-[0.98] disabled:opacity-60 ${classeBadge}`}
+                      className={`inline-flex min-h-10 items-center gap-1 rounded border px-2.5 py-1.5 text-xs font-semibold transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 active:scale-[0.98] disabled:opacity-60 ${classeBadge}`}
                     >
                       {carregando && <Loader2 className="h-3 w-3 animate-spin" />}
                       {rotuloSetor}
@@ -291,16 +294,16 @@ export function CardOP({
 
             {/* Botões discretos "Ver PDF" exclusivos de /operacao */}
             {!ehTV && op.anexos.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {op.anexos.map((anexo, idx) => (
                   <button
                     key={anexo.id}
                     type="button"
                     onClick={() => onVisualizarPDF?.(anexo)}
                     title={`Abrir desenho técnico: ${anexo.nome_original}`}
-                    className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
                   >
-                    <FileText className="h-3 w-3 text-orange-600" />
+                    <FileText className="h-3.5 w-3.5 text-orange-700" />
                     {op.anexos.length === 1 ? "Ver PDF" : `PDF ${idx + 1}`}
                   </button>
                 ))}

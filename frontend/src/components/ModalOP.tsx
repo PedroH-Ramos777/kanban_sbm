@@ -145,6 +145,15 @@ export function ModalOP({
     };
   }, [aberto, opEmEdicao, abaAtiva]);
 
+  useEffect(() => {
+    if (!aberto) return;
+    const lidarTecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onFechar();
+    };
+    window.addEventListener("keydown", lidarTecla);
+    return () => window.removeEventListener("keydown", lidarTecla);
+  }, [aberto, onFechar]);
+
   if (!aberto) return null;
 
   const adicionarItem = () => {
@@ -461,7 +470,8 @@ export function ModalOP({
                       type="button"
                       onClick={() => removerItem(idx)}
                       disabled={itens.length <= 1}
-                      className="rounded-md border border-slate-200 bg-slate-50 p-2 text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                      aria-label={`Remover item ${idx + 1}`}
+                      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md border border-slate-200 bg-slate-50 p-2 text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 disabled:opacity-40"
                       title="Remover item"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -621,14 +631,14 @@ export function ModalOP({
               <button
                 type="button"
                 onClick={onFechar}
-                className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                className="min-h-10 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={salvando}
-                className="inline-flex items-center gap-2 rounded-md bg-orange-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:opacity-60"
+                className="inline-flex min-h-10 items-center gap-2 rounded-md bg-orange-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:opacity-60"
               >
                 {salvando && <Loader2 className="h-4 w-4 animate-spin" />}
                 {ehEdicao ? "Salvar Alterações" : "Cadastrar OP"}

@@ -215,9 +215,9 @@ test.describe("Kanban SBM Fundição — Cenários Múltiplos E2E", () => {
       for (const setor of ["Fundição", "Acabamento", "Pintura"]) {
         const botao = cardOp03.getByRole("button", { name: setor });
         await botao.click();
-        await expect(botao).toHaveClass(/bg-orange-500/);
+        await expect(botao).toHaveClass(/bg-orange-700/);
         await botao.click();
-        await expect(botao).toHaveClass(/bg-emerald-600/);
+        await expect(botao).toHaveClass(/bg-emerald-700/);
       }
 
       // Sem recarregar a TV, OP-E2E-03 deve aparecer em FEITO (100%)

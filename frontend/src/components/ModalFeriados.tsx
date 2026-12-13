@@ -44,6 +44,15 @@ export function ModalFeriados({ aberto, onFechar, onAtualizado }: ModalFeriadosP
     if (aberto) carregar();
   }, [aberto]);
 
+  useEffect(() => {
+    if (!aberto) return;
+    const lidarTecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onFechar();
+    };
+    window.addEventListener("keydown", lidarTecla);
+    return () => window.removeEventListener("keydown", lidarTecla);
+  }, [aberto, onFechar]);
+
   if (!aberto) return null;
 
   const lidarAdicionar = async (evento: FormEvent) => {
@@ -89,7 +98,8 @@ export function ModalFeriados({ aberto, onFechar, onAtualizado }: ModalFeriadosP
           <button
             type="button"
             onClick={onFechar}
-            className="rounded-md p-1.5 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900"
+            aria-label="Fechar calendário de feriados"
+            className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md p-1.5 text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
           >
             <X className="h-5 w-5" />
           </button>
@@ -152,7 +162,8 @@ export function ModalFeriados({ aberto, onFechar, onAtualizado }: ModalFeriadosP
                     <button
                       type="button"
                       onClick={() => lidarRemover(f.data)}
-                      className="rounded p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                      aria-label={`Remover feriado ${formatarDataBR(f.data)}`}
+                      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded p-1.5 text-slate-500 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
                       title="Remover feriado"
                     >
                       <Trash2 className="h-4 w-4" />

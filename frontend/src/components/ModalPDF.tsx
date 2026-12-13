@@ -63,7 +63,8 @@ export function ModalPDF({ anexo, onFechar }: ModalPDFProps) {
             <button
               type="button"
               onClick={onFechar}
-              className="rounded-md p-1.5 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900"
+              aria-label="Fechar visualizador de PDF"
+              className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md p-1.5 text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
               title="Fechar (ESC)"
             >
               <X className="h-5 w-5" />

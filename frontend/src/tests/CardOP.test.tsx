@@ -50,8 +50,8 @@ describe("CardOP", () => {
     const badgeAcabamento = screen.getByText("Acabamento");
     const badgePintura = screen.getByText("Pintura");
 
-    expect(badgeModelagem).toHaveClass("bg-emerald-600");
-    expect(badgeFundicao).toHaveClass("bg-orange-500");
+    expect(badgeModelagem).toHaveClass("bg-emerald-700");
+    expect(badgeFundicao).toHaveClass("bg-orange-700");
     expect(badgeAcabamento).toHaveClass("bg-slate-100");
     expect(badgePintura).toHaveClass("bg-slate-100");
     expect(screen.queryByText(/M:/)).not.toBeInTheDocument();

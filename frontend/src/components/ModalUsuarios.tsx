@@ -52,6 +52,15 @@ export function ModalUsuarios({ aberto, usuarioLogadoId, onFechar }: ModalUsuari
     if (aberto) carregar();
   }, [aberto]);
 
+  useEffect(() => {
+    if (!aberto) return;
+    const lidarTecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onFechar();
+    };
+    window.addEventListener("keydown", lidarTecla);
+    return () => window.removeEventListener("keydown", lidarTecla);
+  }, [aberto, onFechar]);
+
   if (!aberto) return null;
 
   const lidarCriar = async (evento: FormEvent) => {

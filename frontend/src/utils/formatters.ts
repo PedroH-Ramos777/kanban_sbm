@@ -62,25 +62,25 @@ export const ESTILOS_STATUS_MACRO: Record<
 };
 
 /**
- * Badges de prazo conforme o semáforo de urgência em tema claro industrial.
+ * Badges de prazo conforme o semáforo de urgência (contraste WCAG >= 4.5:1).
  */
 export const ESTILOS_BADGE_PRAZO: Record<CorSemaforo, string> = {
-  verde: "bg-slate-100 text-slate-700 border-slate-200",
-  amarelo: "bg-amber-50 text-amber-800 border-amber-200",
-  laranja: "bg-orange-50 text-orange-800 border-orange-200",
-  vermelho: "bg-red-50 text-red-700 border-red-200",
+  verde: "bg-slate-100 text-slate-800 border-slate-300",
+  amarelo: "bg-amber-50 text-amber-900 border-amber-300",
+  laranja: "bg-orange-50 text-orange-900 border-orange-300",
+  vermelho: "bg-red-50 text-red-800 border-red-300",
 };
 
 /**
- * Cores dos 4 setores no rodapé do CardOP (exibe o nome completo do setor):
- *   - Pendente     : Cinza neutro
- *   - Em Andamento : Laranja
- *   - Concluído    : Verde
+ * Cores dos 4 setores no rodapé do CardOP (contraste WCAG AA >= 4.5:1):
+ *   - Pendente     : Cinza neutro (text-slate-700 em slate-100)
+ *   - Em Andamento : Laranja escuro (text-white em orange-700 >= 5.1:1)
+ *   - Concluído    : Verde escuro (text-white em emerald-700 >= 5.4:1)
  */
 export const ESTILOS_MINI_ETAPA: Record<StatusEtapa, string> = {
-  pendente: "bg-slate-100 text-slate-600 border-slate-200",
-  em_andamento: "bg-orange-500 text-white border-orange-600",
-  concluido: "bg-emerald-600 text-white border-emerald-700",
+  pendente: "bg-slate-100 text-slate-700 border-slate-300",
+  em_andamento: "bg-orange-700 text-white border-orange-800",
+  concluido: "bg-emerald-700 text-white border-emerald-800",
 };
 
 /**

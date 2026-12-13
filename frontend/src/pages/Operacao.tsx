@@ -33,6 +33,7 @@ import { ModalHistoricoOP } from "../components/ModalHistoricoOP";
 import { ModalOP } from "../components/ModalOP";
 import { ModalPDF } from "../components/ModalPDF";
 import { ModalUsuarios } from "../components/ModalUsuarios";
+import { RodapeLGPD } from "../components/RodapeLGPD";
 import {
   atualizarEtapaOP,
   conectarStreamPainel,
@@ -171,7 +172,7 @@ export function Operacao() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       {/* Cabeçalho fixo da operação */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
@@ -186,7 +187,7 @@ export function Operacao() {
               <h1 className="text-xl font-bold tracking-tight text-slate-900 leading-tight">
                 Operação Kanban
               </h1>
-              <p className="text-xs font-medium text-slate-500">
+              <p className="text-xs font-medium text-slate-600">
                 Conde – PB • Clique nas etapas para atualizar o Painel TV em tempo real
               </p>
             </div>
@@ -194,7 +195,7 @@ export function Operacao() {
 
           <div className="flex flex-wrap items-center gap-2">
             {usuario && (
-              <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600">
+              <span className="inline-flex min-h-10 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700">
                 {usuario.nome} ({usuario.perfil})
               </span>
             )}
@@ -204,7 +205,7 @@ export function Operacao() {
                 <button
                   type="button"
                   onClick={() => setModalUsuariosAberto(true)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
                 >
                   <Users className="h-4 w-4 text-slate-600" />
                   Usuários
@@ -212,9 +213,9 @@ export function Operacao() {
                 <button
                   type="button"
                   onClick={() => setModalFeriadosAberto(true)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
                 >
-                  <CalendarDays className="h-4 w-4 text-orange-600" />
+                  <CalendarDays className="h-4 w-4 text-orange-700" />
                   Feriados
                 </button>
               </>
@@ -224,9 +225,9 @@ export function Operacao() {
               href="/tv"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
             >
-              <Monitor className="h-4 w-4 text-emerald-600" />
+              <Monitor className="h-4 w-4 text-emerald-700" />
               Abrir Painel TV
             </a>
 
@@ -236,7 +237,7 @@ export function Operacao() {
                 setOpEmEdicao(null);
                 setModalOPAberto(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-md bg-orange-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-700"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-orange-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2"
             >
               <Plus className="h-4 w-4" />
               Nova OP
@@ -245,7 +246,8 @@ export function Operacao() {
             <button
               type="button"
               onClick={lidarSair}
-              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-red-50 hover:text-red-700"
+              aria-label="Sair do sistema"
+              className="inline-flex min-h-10 items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-red-50 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
               title="Sair"
             >
               <LogOut className="h-4 w-4" />
@@ -256,7 +258,7 @@ export function Operacao() {
       </header>
 
       {/* Conteúdo Principal */}
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6">
         {/* Barra de Filtros e Busca (disposição original) */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
@@ -267,10 +269,10 @@ export function Operacao() {
                   key={aba.valor}
                   type="button"
                   onClick={() => setFiltroMacro(aba.valor)}
-                  className={`inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-semibold transition ${
+                  className={`inline-flex min-h-10 items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${
                     ativo
                       ? "border-orange-300 bg-orange-50 text-orange-900"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900"
                   }`}
                 >
                   <span>{aba.rotulo}</span>
@@ -278,7 +280,7 @@ export function Operacao() {
                     className={`rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
                       ativo
                         ? "bg-orange-100 text-orange-900"
-                        : "bg-slate-100 text-slate-700"
+                        : "bg-slate-100 text-slate-800"
                     }`}
                   >
                     {contadores[aba.valor]}
@@ -295,15 +297,17 @@ export function Operacao() {
                 type="text"
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
+                aria-label="Buscar por OP, cliente ou peça"
                 placeholder="Buscar por OP, cliente ou peça..."
-                className="w-full rounded-md border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:outline-none"
+                className="min-h-10 w-full rounded-md border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus-visible:border-orange-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
               />
             </div>
 
             <button
               type="button"
               onClick={carregarOPs}
-              className="rounded-md border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              aria-label="Recarregar lista de Ordens de Produção"
+              className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md border border-slate-300 bg-white p-2 text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
               title="Recarregar lista"
             >
               <RefreshCw className="h-4 w-4" />
@@ -386,6 +390,8 @@ export function Operacao() {
         op={opHistorico}
         onFechar={() => setOpHistorico(null)}
       />
+
+      <RodapeLGPD />
     </div>
   );
 }
