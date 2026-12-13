@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kanban SBM Fundição — Gestão à Vista da Produção</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .tv-bezel {
+      box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(15, 23, 42, 0.08);
+    }
+    .phone-bezel {
+      box-shadow: 0 24px 50px -12px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(15, 23, 42, 0.1);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased selection:bg-orange-100 selection:text-orange-900">
+
+  <!-- Navbar -->
+  <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <img src="./logo-sbm.png" alt="SBM Fundição" class="h-10 w-auto object-contain" />
+        <div class="hidden h-7 w-px bg-slate-200 sm:block"></div>
+        <div class="hidden sm:block">
+          <p class="text-sm font-bold leading-tight text-slate-900">Kanban SBM Fundição</p>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Gestão à Vista Industrial • Conde – PB</p>
+        </div>
+      </div>
+
+      <nav class="hidden items-center gap-6 text-sm font-semibold text-slate-600 md:flex">
+        <a href="#visao-geral" class="transition hover:text-orange-600">Visão Geral</a>
+        <a href="#demonstracao" class="transition hover:text-orange-600">Telas ao Vivo</a>
+        <a href="#recursos" class="transition hover:text-orange-600">Recursos</a>
+        <a href="#arquitetura" class="transition hover:text-orange-600">Infraestrutura</a>
+      </nav>
+
+      <a href="#demonstracao"
+         class="inline-flex min-h-10 items-center gap-2 rounded-md bg-orange-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white transition hover:bg-orange-700">
+        Ver Demonstração
+      </a>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section id="visao-geral" class="border-b border-slate-200 bg-white">
+    <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
+      <div class="grid items-center gap-10 lg:grid-cols-12">
+        <div class="lg:col-span-7 space-y-6">
+          <div class="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-orange-800">
+            <span class="h-2 w-2 rounded-full bg-orange-600"></span>
+            Sistema de Chão de Fábrica em Tempo Real
+          </div>
+
+          <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl sm:leading-[1.12]">
+            Da emissão da OP no celular até a TV da fundição em <span class="text-orange-600">menos de 3 segundos</span>.
+          </h1>
+
+          <p class="max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
+            O <strong>Kanban SBM Fundição</strong> substitui planilhas e papéis perdidos por um fluxo industrial claro:
+            operadores atualizam <strong>Modelagem, Fundição, Acabamento e Pintura</strong> pelo PC ou celular, enquanto a
+            <strong>TV de 55"</strong> exibe prazos em dias úteis, desenhos em PDF e logomarcas dos clientes — mesmo se a internet cair.
+          </p>
+
+          <div class="flex flex-wrap gap-3 pt-1">
+            <a href="#demonstracao"
+               class="inline-flex min-h-11 items-center justify-center rounded-md bg-orange-600 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-orange-700">
+              Testar Simulação Interativa
+            </a>
+            <a href="#recursos"
+               class="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+              Conhecer Diferenciais
+            </a>
+          </div>
+        </div>
+
+        <!-- Métricas de Destaque -->
+        <div class="lg:col-span-5 grid grid-cols-2 gap-4">
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-5">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Sincronização SSE</p>
+            <p class="mt-2 text-3xl font-extrabold tabular-nums text-slate-900">&lt; 3 seg</p>
+            <p class="mt-1 text-xs text-slate-600">Atualização instantânea na TV sem precisar apertar F5.</p>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-5">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">4 Setores Reais</p>
+            <p class="mt-2 text-3xl font-extrabold tabular-nums text-orange-600">0 → 100%</p>
+            <p class="mt-1 text-xs text-slate-600">Avanço automático: 12,5% em andamento e 25% concluído.</p>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-5">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Modo Offline TV</p>
+            <p class="mt-2 text-3xl font-extrabold tabular-nums text-emerald-700">Anti-F5</p>
+            <p class="mt-1 text-xs text-slate-600">Cache local de OPs, logos e cálculo de dias úteis.</p>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-5">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Segurança &amp; Log</p>
+            <p class="mt-2 text-3xl font-extrabold text-slate-900">RBAC</p>
+            <p class="mt-1 text-xs text-slate-600">Perfis Admin/Operador + histórico auditável de cada OP.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Demonstração Interativa dos 3 Dispositivos -->
+  <section id="demonstracao" class="py-16">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+      <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-orange-600">Tour Interativo do Produto</span>
+          <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            Veja como cada tela funciona na prática
+          </h2>
+          <p class="mt-2 max-w-2xl text-sm text-slate-600">
+            Clique nos setores (<strong>Modelagem, Fundição, Acabamento, Pintura</strong>) no <strong>Celular</strong> ou no <strong>PC</strong>
+            e observe o card atualizar o percentual e mudar de coluna automaticamente na <strong>TV da fábrica</strong>.
+          </p>
+        </div>
+
+        <!-- Seletor de visualização + Simulador de queda de internet -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="selecionarVisao('todos')" id="btn-visao-todos"
+                  class="visao-btn rounded-md border border-orange-300 bg-orange-50 px-3 py-2 text-xs font-bold text-orange-900">
+            TV + PC + Celular
+          </button>
+          <button type="button" onclick="selecionarVisao('tv')" id="btn-visao-tv"
+                  class="visao-btn rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            Foco na TV (/tv)
+          </button>
+          <button type="button" onclick="selecionarVisao('operacao')" id="btn-visao-operacao"
+                  class="visao-btn rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            Foco Operação (/operacao)
+          </button>
+          <button type="button" onclick="alternarOfflineTV()" id="btn-simular-offline"
+                  class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100">
+            Simular Queda de Internet na TV
+          </button>
+        </div>
+      </div>
+
+      <!-- 1. MOCKUP DA TV NO CHÃO DE FÁBRICA (/tv) -->
+      <div id="bloco-tv" class="mt-8">
+        <div class="mb-2 flex items-center justify-between">
+          <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+            <span class="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>
+            1. Painel da TV 50–55" no Chão de Fábrica (<code class="rounded bg-slate-200 px-1.5 py-0.5 text-[11px]">/tv</code> — leitura pública sem login)
+          </span>
+          <span class="text-xs text-slate-500">3 colunas: FAZER • FAZENDO • FEITO</span>
+        </div>
+
+        <!-- Moldura de Smart TV -->
+        <div class="tv-bezel rounded-2xl border-[10px] border-slate-900 bg-slate-900">
+          <div class="overflow-hidden rounded-lg bg-slate-50">
+            <!-- Header TV -->
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3">
+              <div class="flex items-center gap-3">
+                <img src="./logo-sbm.png" alt="SBM" class="h-9 w-auto object-contain" />
+                <div class="h-7 w-px bg-slate-200"></div>
+                <div>
+                  <p class="text-lg font-bold leading-tight text-slate-900">Painel de Produção</p>
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">KANBAN DE ORDENS DE PRODUÇÃO (OP)</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3">
+                <span class="hidden text-xs font-medium text-slate-600 sm:inline">Dom, 13 de Dez de 2026</span>
+                <div class="hidden h-5 w-px bg-slate-200 sm:block"></div>
+                <span class="text-lg font-bold tabular-nums text-slate-900">14:35</span>
+                <div id="tv-badge-conexao"
+                     class="inline-flex items-center gap-1.5 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold tracking-wider text-red-700">
+                  <span id="tv-dot-conexao" class="h-2 w-2 rounded-full bg-red-600"></span>
+                  <span id="tv-texto-conexao">AO VIVO</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- KPIs TV -->
+            <div class="grid grid-cols-2 gap-3 px-5 py-3 sm:grid-cols-5">
+              <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Total de OPs</span>
+                <span id="kpi-total" class="text-xl font-bold tabular-nums text-slate-900">3</span>
+              </div>
+              <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Em Produção</span>
+                <span id="kpi-fazendo" class="text-xl font-bold tabular-nums text-slate-900">1</span>
+              </div>
+              <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">A Iniciar</span>
+                <span id="kpi-fazer" class="text-xl font-bold tabular-nums text-slate-900">1</span>
+              </div>
+              <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Concluídas</span>
+                <span id="kpi-feito" class="text-xl font-bold tabular-nums text-emerald-600">1</span>
+              </div>
+              <div class="rounded-lg border border-slate-200 bg-white px-3 py-2 col-span-2 sm:col-span-1">
+                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Atrasadas</span>
+                <span id="kpi-atrasadas" class="text-xl font-bold tabular-nums text-red-600">0</span>
+              </div>
+            </div>
+
+            <!-- 3 Colunas TV -->
+            <div class="grid gap-4 px-5 pb-5 lg:grid-cols-3">
+              <!-- Coluna FAZER -->
+              <div class="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
+                <div class="flex items-center justify-between border-b border-sky-200 bg-sky-50 px-3 py-2 text-sky-900">
+                  <span class="text-xs font-bold uppercase tracking-wide">FAZER</span>
+                  <span id="tv-count-fazer" class="rounded bg-sky-100 px-2 py-0.5 text-xs font-bold tabular-nums">1</span>
+                </div>
+                <div id="tv-col-fazer" class="flex-1 space-y-2.5 bg-slate-50/40 p-2.5"></div>
+              </div>
+
+              <!-- Coluna FAZENDO -->
+              <div class="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
+                <div class="flex items-center justify-between border-b border-orange-200 bg-orange-50 px-3 py-2 text-orange-800">
+                  <span class="text-xs font-bold uppercase tracking-wide">FAZENDO</span>
+                  <span id="tv-count-fazendo" class="rounded bg-orange-100 px-2 py-0.5 text-xs font-bold tabular-nums">1</span>
+                </div>
+                <div id="tv-col-fazendo" class="flex-1 space-y-2.5 bg-slate-50/40 p-2.5"></div>
+              </div>
+
+              <!-- Coluna FEITO -->
+              <div class="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
+                <div class="flex items-center justify-between border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800">
+                  <span class="text-xs font-bold uppercase tracking-wide">FEITO</span>
+                  <span id="tv-count-feito" class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-bold tabular-nums">1</span>
+                </div>
+                <div id="tv-col-feito" class="flex-1 space-y-2.5 bg-slate-50/40 p-2.5"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. MOCKUP DO /operacao NO PC + NO TELEFONE -->
+      <div id="bloco-operacao" class="mt-10 grid items-start gap-8 lg:grid-cols-12">
+        <!-- 2A. PC / Desktop -->
+        <div class="lg:col-span-8">
+          <div class="mb-2 flex items-center justify-between">
+            <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+              <span class="h-2.5 w-2.5 rounded-full bg-orange-600"></span>
+              2. Tela de Operação no PC (<code class="rounded bg-slate-200 px-1.5 py-0.5 text-[11px]">/operacao</code> — protegida por login JWT)
+            </span>
+            <span class="text-xs text-slate-500">Filtros + Grade de Cards</span>
+          </div>
+
+          <!-- Moldura de Navegador Desktop -->
+          <div class="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg">
+            <!-- Barra do navegador -->
+            <div class="flex items-center gap-2 border-b border-slate-200 bg-slate-100 px-4 py-2">
+              <span class="h-2.5 w-2.5 rounded-full bg-red-400"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-amber-400"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
+              <div class="ml-3 flex-1 rounded border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-500">
+                https://kanban.sbmfundicao.com.br/operacao
+              </div>
+            </div>
+
+            <!-- Header da Operação -->
+            <div class="border-b border-slate-200 bg-white px-4 py-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <img src="./logo-sbm.png" alt="SBM" class="h-8 w-auto object-contain" />
+                  <div>
+                    <p class="text-sm font-bold text-slate-900">Operação Kanban</p>
+                    <p class="text-[10px] text-slate-500">Clique nas etapas para atualizar a TV em tempo real</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span class="rounded border border-slate-200 bg-slate-50 px-2 py-1 font-medium text-slate-700">João Silva (operador)</span>
+                  <span class="rounded border border-slate-300 bg-white px-2 py-1 font-semibold text-slate-700">Usuários</span>
+                  <span class="rounded border border-slate-300 bg-white px-2 py-1 font-semibold text-slate-700">Feriados</span>
+                  <span class="rounded bg-orange-600 px-2.5 py-1 font-bold text-white">+ Nova OP</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Filtros e Cards no PC -->
+            <div class="bg-slate-50 p-4 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" onclick="filtrarPC('todas')" class="pc-filtro rounded border border-orange-300 bg-orange-50 px-2.5 py-1 text-[11px] font-bold text-orange-900" data-filtro="todas">Todas</button>
+                  <button type="button" onclick="filtrarPC('em_producao')" class="pc-filtro rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700" data-filtro="em_producao">Em Produção</button>
+                  <button type="button" onclick="filtrarPC('a_iniciar')" class="pc-filtro rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700" data-filtro="a_iniciar">A Iniciar</button>
+                  <button type="button" onclick="filtrarPC('concluida')" class="pc-filtro rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700" data-filtro="concluida">Concluídas</button>
+                </div>
+                <div class="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] text-slate-400">
+                  Buscar por OP, cliente ou peça...
+                </div>
+              </div>
+
+              <div id="pc-grid-ops" class="grid gap-3 sm:grid-cols-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2B. Celular / Smartphone -->
+        <div class="lg:col-span-4 flex flex-col items-center">
+          <div class="mb-2 w-full max-w-[340px]">
+            <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+              <span class="h-2.5 w-2.5 rounded-full bg-sky-600"></span>
+              3. Operação no Telefone (4G)
+            </span>
+          </div>
+
+          <!-- Moldura Smartphone -->
+          <div class="phone-bezel w-full max-w-[340px] rounded-[2.2rem] border-[8px] border-slate-900 bg-slate-900 p-1.5">
+            <div class="mx-auto mb-1.5 h-3.5 w-24 rounded-full bg-slate-800"></div>
+            <div class="overflow-hidden rounded-[1.5rem] bg-slate-50">
+              <!-- Topo compacto mobile -->
+              <div class="flex items-center justify-between border-b border-slate-200 bg-white px-3 py-2.5">
+                <div class="flex items-center gap-2">
+                  <img src="./logo-sbm.png" alt="SBM" class="h-6 w-auto object-contain" />
+                  <span class="text-xs font-bold text-slate-900">Operação</span>
+                </div>
+                <span class="rounded bg-orange-600 px-2 py-1 text-[10px] font-bold text-white">+ Nova OP</span>
+              </div>
+
+              <!-- Abas mobile -->
+              <div class="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2 text-[10px] font-semibold">
+                <span class="shrink-0 rounded border border-orange-300 bg-orange-50 px-2 py-1 text-orange-900">Todas (3)</span>
+                <span class="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700">Em Produção</span>
+                <span class="shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700">A Iniciar</span>
+              </div>
+
+              <!-- Card mobile interativo -->
+              <div id="mobile-lista-ops" class="max-h-[430px] space-y-2.5 overflow-y-auto p-3"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Recursos do Produto -->
+  <section id="recursos" class="border-t border-slate-200 bg-white py-16">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+      <div class="max-w-2xl">
+        <span class="text-xs font-bold uppercase tracking-wider text-orange-600">Construído para a Realidade Industrial</span>
+        <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          Cada detalhe pensado para o chão de fábrica
+        </h2>
+      </div>
+
+      <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-5">
+          <h3 class="text-base font-bold text-slate-900">Logomarca na Tampa (Ctrl+V)</h3>
+          <p class="mt-2 text-sm leading-relaxed text-slate-600">
+            Cole a logomarca do cliente direto da área de transferência. O backend valida e otimiza em WEBP (&le; 400px) para aparecer em destaque na TV.
+          </p>
+        </div>
+
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-5">
+          <h3 class="text-base font-bold text-slate-900">Desenhos Técnicos em PDF</h3>
+          <p class="mt-2 text-sm leading-relaxed text-slate-600">
+            Anexe desenhos de até 25 MB com validação binária (%PDF-) e visualização imediata no celular ou PC sem baixar arquivos soltos.
+          </p>
+        </div>
+
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-5">
+          <h3 class="text-base font-bold text-slate-900">Calendário de Conde – PB</h3>
+          <p class="mt-2 text-sm leading-relaxed text-slate-600">
+            Semáforo automático calculado em dias úteis reais, pulando fins de semana e feriados nacionais, estaduais (PB) e municipais.
+          </p>
+        </div>
+
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-5">
+          <h3 class="text-base font-bold text-slate-900">TV Blindada Contra Quedas</h3>
+          <p class="mt-2 text-sm leading-relaxed text-slate-600">
+            Nunca dá tela branca ou F5 automático. Mantém cards e logomarcas em cache local e reconecta sozinha a cada 10 segundos.
+          </p>
+        </div>
+
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-5">
+          <h3 class="text-base font-bold text-slate-900">Múltiplos Usuários e Auditoria</h3>
+          <p class="mt-2 text-sm leading-relaxed text-slate-600">
+            Cada operador tem seu próprio login. Todas as criações, avanços de setor e anexos ficam gravados com data, hora e autor.
+          </p>
+        </div>
+
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-5">
+          <h3 class="text-base font-bold text-slate-900">Acessível com Luvas (WCAG AA)</h3>
+          <p class="mt-2 text-sm leading-relaxed text-slate-600">
+            Botões com altura mínima de 40px, alto contraste industrial, navegação completa por teclado e conformidade corporativa LGPD.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Arquitetura / Deploy -->
+  <section id="arquitetura" class="border-t border-slate-200 bg-slate-50 py-14">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6">
+      <div class="rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
+        <div class="grid gap-6 md:grid-cols-2 md:items-center">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-orange-600">Flexibilidade de Implantação</span>
+            <h2 class="mt-1 text-xl font-extrabold text-slate-900 sm:text-2xl">
+              Roda na rede local da fábrica ou na nuvem AWS Lightsail
+            </h2>
+            <p class="mt-2 text-sm leading-relaxed text-slate-600">
+              A mesma aplicação em Docker Compose opera offline na rede Wi-Fi interna da fundição ou publicada com HTTPS automático
+              na AWS (São Paulo), com PostgreSQL persistente, bucket privado S3 e backups diários automatizados.
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+              <p class="font-bold text-slate-900">Backend</p>
+              <p class="mt-1 text-slate-600">FastAPI + SQLAlchemy + Alembic + SSE</p>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+              <p class="font-bold text-slate-900">Frontend</p>
+              <p class="mt-1 text-slate-600">React + TypeScript + Tailwind CSS</p>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+              <p class="font-bold text-slate-900">Banco &amp; Storage</p>
+              <p class="mt-1 text-slate-600">PostgreSQL 16 + Disco Local / S3 / Supabase</p>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+              <p class="font-bold text-slate-900">Proxy &amp; Segurança</p>
+              <p class="mt-1 text-slate-600">Caddy/Nginx HTTPS + JWT + Rate Limit</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
+    SBM Fundição — Conde/PB • Sistema Corporativo de Gestão à Vista de Ordens de Produção
+  </footer>
+
+  <!-- Lógica interativa da simulação fiel ao CardOP real -->
+  <script>
+    const SETORES = [
+      { chave: "modelagem", nome: "Modelagem" },
+      { chave: "fusao", nome: "Fundição" },
+      { chave: "acabamento", nome: "Acabamento" },
+      { chave: "pintura", nome: "Pintura" },
+    ];
+
+    const ESTADO_OPS = [
+      {
+        id: 1,
+        codigo: "OP-0014",
+        cliente: "Energisa Paraíba",
+        pecas: "TAMPÃO T-80 REFORÇADO (12 un.), ARO DE FERRO (12 un.)",
+        entrega: "15/12/2026",
+        prazoTexto: "2 dias úteis restantes",
+        prazoCor: "bg-amber-50 text-amber-800 border-amber-200",
+        atrasada: false,
+        temLogo: true,
+        temPdf: true,
+        obs: "Gravar logomarca em alto relevo na tampa.",
+        etapas: { modelagem: "concluido", fusao: "em_andamento", acabamento: "pendente", pintura: "pendente" },
+      },
+      {
+        id: 2,
+        codigo: "OP-0015",
+        cliente: "Prefeitura de Conde",
+        pecas: "GRELHA ARTICULADA SBM-600 (20 un.)",
+        entrega: "18/12/2026",
+        prazoTexto: "5 dias úteis restantes",
+        prazoCor: "bg-emerald-50 text-emerald-800 border-emerald-200",
+        atrasada: false,
+        temLogo: false,
+        temPdf: true,
+        obs: null,
+        etapas: { modelagem: "pendente", fusao: "pendente", acabamento: "pendente", pintura: "pendente" },
+      },
+      {
+        id: 3,
+        codigo: "OP-0012",
+        cliente: "Cagepa",
+        pecas: "SBM-600 - ESGOTO (30 un.)",
+        entrega: "11/12/2026",
+        prazoTexto: "Concluída 11/12/2026",
+        prazoCor: "bg-emerald-50 text-emerald-800 border-emerald-200",
+        atrasada: false,
+        temLogo: true,
+        temPdf: false,
+        obs: null,
+        etapas: { modelagem: "concluido", fusao: "concluido", acabamento: "concluido", pintura: "concluido" },
+      },
+    ];
+
+    let filtroAtualPC = "todas";
+    let tvOffline = false;
+
+    function calcularOP(op) {
+      const valores = Object.values(op.etapas);
+      let pontos = 0;
+      for (const s of valores) {
+        if (s === "concluido") pontos += 25;
+        else if (s === "em_andamento") pontos += 12.5;
+      }
+      const todasConcluidas = valores.every((s) => s === "concluido");
+      const todasPendentes = valores.every((s) => s === "pendente");
+      const statusMacro = todasConcluidas ? "concluida" : todasPendentes ? "a_iniciar" : "em_producao";
+      return { avanco: pontos, statusMacro };
+    }
+
+    function proximoStatus(atual) {
+      if (atual === "pendente") return "em_andamento";
+      if (atual === "em_andamento") return "concluido";
+      return "pendente";
+    }
+
+    function classeEtapa(status) {
+      if (status === "concluido") return "border-emerald-700 bg-emerald-700 text-white";
+      if (status === "em_andamento") return "border-orange-700 bg-orange-700 text-white";
+      return "border-slate-300 bg-slate-100 text-slate-700";
+    }
+
+    function estiloMacro(macro) {
+      if (macro === "concluida") {
+        return {
+          barra: "bg-emerald-500",
+          codigo: "border-emerald-200 bg-emerald-50 text-emerald-900",
+          prog: "bg-emerald-600",
+        };
+      }
+      if (macro === "em_producao") {
+        return {
+          barra: "bg-orange-500",
+          codigo: "border-orange-200 bg-orange-50 text-orange-900",
+          prog: "bg-orange-600",
+        };
+      }
+      return {
+        barra: "bg-slate-300",
+        codigo: "border-sky-200 bg-sky-50 text-sky-900",
+        prog: "bg-slate-500",
+      };
+    }
+
+    function avancarEtapaDemo(opId, setor) {
+      const op = ESTADO_OPS.find((item) => item.id === opId);
+      if (!op) return;
+      op.etapas[setor] = proximoStatus(op.etapas[setor]);
+      renderizarTudo();
+    }
+
+    function logoSVGCliente(cliente) {
+      const sigla = cliente.split(" ")[0].toUpperCase().slice(0, 8);
+      return `
+        <div class="flex flex-col items-center justify-center rounded border border-slate-200 bg-slate-50 px-2 py-2 text-center">
+          <div class="flex h-8 w-8 items-center justify-center rounded-full bg-orange-600 text-[10px] font-extrabold text-white">${sigla.slice(0, 2)}</div>
+          <span class="mt-1 text-[9px] font-bold tracking-wider text-slate-700">${sigla}</span>
+        </div>
+      `;
+    }
+
+    function cardTVHtml(op) {
+      const { avanco, statusMacro } = calcularOP(op);
+      const est = estiloMacro(statusMacro);
+      const mostrarProg = statusMacro !== "a_iniciar";
+      const mostrarSetores = statusMacro === "em_producao";
+      const textoPrazo = statusMacro === "concluida" ? "Concluída" : op.prazoTexto;
+      const corPrazo = statusMacro === "concluida" ? "bg-emerald-50 text-emerald-800 border-emerald-200" : op.prazoCor;
+
+      return `
+        <article class="flex overflow-hidden rounded-md border border-slate-200 bg-white shadow-xs">
+          <div class="w-1.5 shrink-0 ${est.barra}"></div>
+          <div class="flex min-w-0 flex-1 flex-col gap-2 p-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <div class="flex items-center gap-2">
+                <span class="rounded border px-1.5 py-0.5 text-xs font-bold tabular-nums ${est.codigo}">${op.codigo}</span>
+                ${mostrarProg ? `
+                  <div class="h-1.5 w-14 overflow-hidden rounded-full bg-slate-200">
+                    <div class="h-full rounded-full ${est.prog}" style="width:${avanco}%"></div>
+                  </div>
+                  <span class="text-xs font-bold tabular-nums text-slate-800">${avanco}%</span>
+                ` : ""}
+              </div>
+              <div class="flex items-center gap-1">
+                ${op.temPdf ? `<span class="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">PDF</span>` : ""}
+                <span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold ${corPrazo}">${textoPrazo}</span>
+              </div>
+            </div>
+
+            <div class="${op.temLogo ? "grid grid-cols-5 items-center gap-2" : "space-y-0.5"} text-xs">
+              <div class="${op.temLogo ? "col-span-3" : ""} space-y-0.5">
+                <p><span class="text-slate-500">Cliente:</span> <strong class="text-slate-900">${op.cliente}</strong></p>
+                <p class="text-[11px] leading-snug text-slate-700"><span class="text-slate-500">Peças:</span> ${op.pecas}</p>
+                <p class="text-[11px] text-slate-800"><span class="text-slate-500">Entrega:</span> <strong class="tabular-nums">${op.entrega}</strong></p>
+              </div>
+              ${op.temLogo ? `<div class="col-span-2">${logoSVGCliente(op.cliente)}</div>` : ""}
+            </div>
+
+            ${mostrarSetores ? `
+              <div class="flex flex-wrap gap-1 pt-0.5">
+                ${SETORES.map((s) => `<span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold ${classeEtapa(op.etapas[s.chave])}">${s.nome}</span>`).join("")}
+              </div>
+            ` : ""}
+          </div>
+        </article>
+      `;
+    }
+
+    function cardOperacaoHtml(op, compacto) {
+      const { avanco, statusMacro } = calcularOP(op);
+      const est = estiloMacro(statusMacro);
+      const mostrarProg = statusMacro !== "a_iniciar";
+      const textoPrazo = statusMacro === "concluida" ? "Concluída" : op.prazoTexto;
+      const corPrazo = statusMacro === "concluida" ? "bg-emerald-50 text-emerald-800 border-emerald-200" : op.prazoCor;
+
+      return `
+        <article class="flex overflow-hidden rounded-md border border-slate-200 bg-white shadow-xs">
+          <div class="w-1.5 shrink-0 ${est.barra}"></div>
+          <div class="flex min-w-0 flex-1 flex-col gap-2 ${compacto ? "p-2.5" : "p-3"}">
+            <!-- Linha 1: Código + Logo + Ações -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="rounded border px-2 py-0.5 text-xs font-bold tabular-nums ${est.codigo}">${op.codigo}</span>
+                ${op.temLogo ? `<span class="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Logo</span>` : ""}
+              </div>
+              <div class="flex items-center gap-1 text-[10px] text-slate-500">
+                <span class="rounded border border-slate-200 px-1.5 py-0.5">Hist.</span>
+                <span class="rounded border border-slate-200 px-1.5 py-0.5">Editar</span>
+              </div>
+            </div>
+
+            <!-- Linha 2: Prazo + Barra de Progresso -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="rounded border px-2 py-0.5 text-[11px] font-semibold ${corPrazo}">${textoPrazo}</span>
+              ${mostrarProg ? `
+                <div class="flex items-center gap-1.5">
+                  <div class="h-1.5 w-20 overflow-hidden rounded-full bg-slate-200">
+                    <div class="h-full rounded-full ${est.prog}" style="width:${avanco}%"></div>
+                  </div>
+                  <span class="text-xs font-bold tabular-nums text-slate-800">${avanco}%</span>
+                </div>
+              ` : ""}
+            </div>
+
+            <div class="space-y-0.5 text-xs">
+              <p><span class="text-slate-500">Cliente:</span> <strong class="text-slate-900">${op.cliente}</strong></p>
+              <p class="text-[11px] text-slate-700"><span class="text-slate-500">Peças:</span> ${op.pecas}</p>
+              <p class="text-[11px] text-slate-800"><span class="text-slate-500">Entrega:</span> <strong class="tabular-nums">${op.entrega}</strong></p>
+            </div>
+
+            <!-- Setores clicáveis -->
+            <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+              <div class="flex flex-wrap gap-1">
+                ${SETORES.map((s) => `
+                  <button type="button"
+                          onclick="avancarEtapaDemo(${op.id}, '${s.chave}')"
+                          title="Clique para avançar ${s.nome}"
+                          class="min-h-8 rounded border px-2 py-1 text-[11px] font-semibold transition hover:brightness-95 active:scale-95 ${classeEtapa(op.etapas[s.chave])}">
+                    ${s.nome}
+                  </button>
+                `).join("")}
+              </div>
+              ${op.temPdf ? `<span class="rounded border border-slate-300 bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-800">Ver PDF</span>` : ""}
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderizarTudo() {
+      const fazer = [];
+      const fazendo = [];
+      const feito = [];
+
+      for (const op of ESTADO_OPS) {
+        const { statusMacro } = calcularOP(op);
+        if (statusMacro === "a_iniciar") fazer.push(op);
+        else if (statusMacro === "em_producao") fazendo.push(op);
+        else feito.push(op);
+      }
+
+      document.getElementById("kpi-total").textContent = ESTADO_OPS.length;
+      document.getElementById("kpi-fazer").textContent = fazer.length;
+      document.getElementById("kpi-fazendo").textContent = fazendo.length;
+      document.getElementById("kpi-feito").textContent = feito.length;
+
+      document.getElementById("tv-count-fazer").textContent = fazer.length;
+      document.getElementById("tv-count-fazendo").textContent = fazendo.length;
+      document.getElementById("tv-count-feito").textContent = feito.length;
+
+      document.getElementById("tv-col-fazer").innerHTML = fazer.length
+        ? fazer.map(cardTVHtml).join("")
+        : '<p class="py-6 text-center text-xs text-slate-400">Nenhuma OP aguardando início.</p>';
+      document.getElementById("tv-col-fazendo").innerHTML = fazendo.length
+        ? fazendo.map(cardTVHtml).join("")
+        : '<p class="py-6 text-center text-xs text-slate-400">Nenhuma OP em produção.</p>';
+      document.getElementById("tv-col-feito").innerHTML = feito.length
+        ? feito.map(cardTVHtml).join("")
+        : '<p class="py-6 text-center text-xs text-slate-400">Nenhuma OP concluída.</p>';
+
+      const filtradasPC = ESTADO_OPS.filter((op) => {
+        if (filtroAtualPC === "todas") return true;
+        return calcularOP(op).statusMacro === filtroAtualPC;
+      });
+      document.getElementById("pc-grid-ops").innerHTML = filtradasPC.map((op) => cardOperacaoHtml(op, false)).join("");
+      document.getElementById("mobile-lista-ops").innerHTML = ESTADO_OPS.map((op) => cardOperacaoHtml(op, true)).join("");
+    }
+
+    function filtrarPC(filtro) {
+      filtroAtualPC = filtro;
+      document.querySelectorAll(".pc-filtro").forEach((btn) => {
+        const ativo = btn.dataset.filtro === filtro;
+        btn.className = ativo
+          ? "pc-filtro rounded border border-orange-300 bg-orange-50 px-2.5 py-1 text-[11px] font-bold text-orange-900"
+          : "pc-filtro rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700";
+      });
+      renderizarTudo();
+    }
+
+    function selecionarVisao(modo) {
+      const blocoTV = document.getElementById("bloco-tv");
+      const blocoOp = document.getElementById("bloco-operacao");
+      blocoTV.classList.toggle("hidden", modo === "operacao");
+      blocoOp.classList.toggle("hidden", modo === "tv");
+
+      document.querySelectorAll(".visao-btn").forEach((b) => {
+        b.className = "visao-btn rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100";
+      });
+      const ativo = document.getElementById(`btn-visao-${modo}`);
+      if (ativo) {
+        ativo.className = "visao-btn rounded-md border border-orange-300 bg-orange-50 px-3 py-2 text-xs font-bold text-orange-900";
+      }
+    }
+
+    function alternarOfflineTV() {
+      tvOffline = !tvOffline;
+      const badge = document.getElementById("tv-badge-conexao");
+      const dot = document.getElementById("tv-dot-conexao");
+      const txt = document.getElementById("tv-texto-conexao");
+      const btn = document.getElementById("btn-simular-offline");
+
+      if (tvOffline) {
+        badge.className = "inline-flex items-center gap-1.5 rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold tracking-wide text-amber-900";
+        dot.className = "h-2 w-2 rounded-full bg-amber-500";
+        txt.textContent = "OFFLINE (última att: 14:35)";
+        btn.textContent = "Restaurar Internet na TV";
+      } else {
+        badge.className = "inline-flex items-center gap-1.5 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold tracking-wider text-red-700";
+        dot.className = "h-2 w-2 rounded-full bg-red-600";
+        txt.textContent = "AO VIVO";
+        btn.textContent = "Simular Queda de Internet na TV";
+      }
+    }
+
+    renderizarTudo();
+  </script>
+</body>
+</html>
