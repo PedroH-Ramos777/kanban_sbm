@@ -5,9 +5,11 @@
 #   1. Banco PostgreSQL (`sbm-kanban-db`)
 #   2. Serviço Web Docker unificado (`sbm-kanban-app`) servindo API + /operacao + /tv
 #
-# Observação sobre PDFs no plano gratuito do Render:
-#   O disco gratuito do Render é reiniciado a cada redeploy. Para manter PDFs
-#   em uso definitivo na fábrica, use um Disco Persistente ou rode localmente.
+# Observação sobre PDFs e Logos no plano gratuito do Render:
+#   O disco gratuito do Render é reiniciado a cada redeploy. Na Etapa 4,
+#   ao configurar SUPABASE_URL e SUPABASE_SERVICE_KEY no painel do Render,
+#   os PDFs e logos são gravados automaticamente nos buckets privados do Supabase.
+#   Opcionalmente, você também pode apontar DATABASE_URL para o Pooler (:6543) do Supabase.
 # ==============================================================================
 
 databases:
@@ -36,5 +38,23 @@ services:
         value: "3"
       - key: STORAGE_PDF_DIR
         value: /app/storage/pdfs
+      - key: STORAGE_LOGO_DIR
+        value: /app/storage/logos
       - key: STATIC_DIR
         value: /app/static
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: FRONTEND_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET_PDFS
+        value: desenhos-op
+      - key: SUPABASE_BUCKET_LOGOS
+        value: logos-nomenclatura
+      - key: INITIAL_ADMIN_LOGIN
+        sync: false
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false

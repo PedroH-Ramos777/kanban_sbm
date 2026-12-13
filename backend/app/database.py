@@ -41,9 +41,16 @@ def _criar_engine(database_url: str):
 
         return engine_criado
 
+    opcoes_conexao: dict = {}
+    # O Transaction Pooler do Supabase (porta 6543 / PgBouncer) não suporta
+    # prepared statements de sessão do psycopg v3.
+    if ":6543" in database_url or "pooler.supabase.com" in database_url:
+        opcoes_conexao["prepare_threshold"] = None
+
     return create_engine(
         database_url,
         pool_pre_ping=True,
+        connect_args=opcoes_conexao,
     )
 
 

@@ -278,11 +278,11 @@ def registrar_historico(
 FORMATOS_IMAGEM_PERMITIDOS = {"PNG", "JPEG", "WEBP"}
 
 
-def otimizar_e_salvar_logo(op_id: int, conteudo: bytes) -> str:
+def otimizar_logo_bytes(conteudo: bytes) -> bytes:
     """
     Valida a assinatura real da imagem com Pillow (PNG/JPEG/WEBP), remove
     metadados EXIF, redimensiona proporcionalmente para no máximo 400x400 px
-    e grava em `STORAGE_LOGO_DIR` no formato WEBP otimizado.
+    e devolve os bytes no formato WEBP otimizado.
     """
     if len(conteudo) > settings.max_logo_size_bytes:
         raise HTTPException(
@@ -307,7 +307,6 @@ def otimizar_e_salvar_logo(op_id: int, conteudo: bytes) -> str:
         )
 
     with Image.open(BytesIO(conteudo)) as img:
-        # Ajusta orientação caso haja EXIF e recria imagem limpa sem metadados
         img = ImageOps.exif_transpose(img)
         modo = "RGBA" if img.mode in ("RGBA", "LA", "P") else "RGB"
         img_limpa = img.convert(modo)
@@ -316,10 +315,18 @@ def otimizar_e_salvar_logo(op_id: int, conteudo: bytes) -> str:
             Image.Resampling.LANCZOS,
         )
 
-        nome_arquivo = f"logo_op{op_id}_{uuid4().hex}.webp"
-        destino = settings.logo_storage_path / nome_arquivo
-        img_limpa.save(destino, format="WEBP", quality=85, method=6)
-        return nome_arquivo
+        saida = BytesIO()
+        img_limpa.save(saida, format="WEBP", quality=85, method=6)
+        return saida.getvalue()
+
+
+def otimizar_e_salvar_logo(op_id: int, conteudo: bytes) -> str:
+    """Otimiza a imagem e salva no disco local (atalho legado para testes)."""
+    webp_bytes = otimizar_logo_bytes(conteudo)
+    nome_arquivo = f"logo_op{op_id}_{uuid4().hex}.webp"
+    destino = settings.logo_storage_path / nome_arquivo
+    destino.write_bytes(webp_bytes)
+    return nome_arquivo
 
 
 def montar_painel_tv(

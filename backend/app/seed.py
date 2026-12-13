@@ -123,7 +123,7 @@ def seed_admin(db: Session) -> bool:
     """
     from app.auth import gerar_hash_senha
 
-    email_admin = settings.ADMIN_USER.strip().lower()
+    email_admin = settings.admin_login_inicial
     existente = db.query(Usuario.id).filter(Usuario.email == email_admin).first()
     if existente:
         return False
@@ -131,7 +131,7 @@ def seed_admin(db: Session) -> bool:
     admin = Usuario(
         nome="Administrador SBM",
         email=email_admin,
-        senha_hash=gerar_hash_senha(settings.ADMIN_PASSWORD),
+        senha_hash=gerar_hash_senha(settings.admin_senha_inicial),
         perfil=PerfilUsuario.ADMIN.value,
         ativo=True,
     )

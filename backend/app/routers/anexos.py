@@ -20,10 +20,11 @@ from pathlib import Path
 import re
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
+from app import storage_provider
 from app.auth import exigir_admin, obter_usuario_atual
 from app.config import settings
 from app.database import get_db
@@ -111,8 +112,13 @@ async def enviar_anexo_pdf(
         )
 
     nome_em_disco = f"op{op_id}_{uuid4().hex}.pdf"
-    caminho_destino = _resolver_caminho_seguro(nome_em_disco)
-    caminho_destino.write_bytes(conteudo)
+    storage_provider.salvar_arquivo(
+        bucket=settings.SUPABASE_BUCKET_PDFS,
+        nome_arquivo=nome_em_disco,
+        conteudo=conteudo,
+        content_type="application/pdf",
+        pasta_local=settings.pdf_storage_path,
+    )
 
     anexo = AnexoOP(
         op_id=op_id,
@@ -139,12 +145,13 @@ async def enviar_anexo_pdf(
 @router.get("/api/anexos/{anexo_id}/visualizar")
 def visualizar_anexo_pdf(
     anexo_id: int,
+    formato: str | None = Query(default=None, description="Use 'json' para obter apenas a URL assinada."),
     _usuario=Depends(obter_usuario_atual),
     db: Session = Depends(get_db),
 ):
     """
-    Entrega o PDF com `Content-Disposition: inline` para abertura direta
-    dentro do modal na tela de operação (`/operacao`).
+    Entrega o PDF com `Content-Disposition: inline` (disco local) ou gera URL
+    assinada temporária de 60 minutos no Supabase Storage (nuvem).
     """
     anexo = db.get(AnexoOP, anexo_id)
     if not anexo:
@@ -152,6 +159,16 @@ def visualizar_anexo_pdf(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Anexo não encontrado.",
         )
+
+    if settings.usar_supabase_storage:
+        url_assinada = storage_provider.gerar_url_assinada(
+            bucket=settings.SUPABASE_BUCKET_PDFS,
+            nome_arquivo=anexo.caminho_arquivo,
+            expiracao_segundos=3600,
+        )
+        if formato == "json":
+            return JSONResponse({"url": url_assinada, "expira_em_segundos": 3600})
+        return RedirectResponse(url=url_assinada, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
 
     caminho_arquivo = _resolver_caminho_seguro(anexo.caminho_arquivo)
     if not caminho_arquivo.is_file():
@@ -177,7 +194,7 @@ def remover_anexo_pdf(
     admin: Usuario = Depends(exigir_admin),
     db: Session = Depends(get_db),
 ):
-    """Remove o anexo do banco de dados e apaga o PDF correspondente do disco."""
+    """Remove o anexo do banco de dados e apaga o PDF correspondente do storage."""
     anexo = db.get(AnexoOP, anexo_id)
     if not anexo:
         raise HTTPException(
@@ -187,7 +204,7 @@ def remover_anexo_pdf(
 
     op_id = anexo.op_id
     nome_anexo = anexo.nome_original
-    caminho_arquivo = _resolver_caminho_seguro(anexo.caminho_arquivo)
+    caminho_relativo = anexo.caminho_arquivo
 
     db.delete(anexo)
     registrar_historico(
@@ -199,11 +216,11 @@ def remover_anexo_pdf(
     )
     db.commit()
 
-    try:
-        if caminho_arquivo.is_file():
-            caminho_arquivo.unlink()
-    except OSError:
-        pass
+    storage_provider.remover_arquivo(
+        bucket=settings.SUPABASE_BUCKET_PDFS,
+        nome_arquivo=caminho_relativo,
+        pasta_local=settings.pdf_storage_path,
+    )
 
     gerenciador_sse.publicar("anexo_removido", {"op_id": op_id, "anexo_id": anexo_id})
     return Response(status_code=status.HTTP_204_NO_CONTENT)

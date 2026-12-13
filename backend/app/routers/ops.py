@@ -18,13 +18,14 @@ Rotas:
 """
 
 from datetime import date, datetime, timezone
-from pathlib import Path
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
+from app import storage_provider
 from app.auth import exigir_admin, obter_usuario_atual
 from app.config import settings
 from app.database import get_db
@@ -46,7 +47,7 @@ from app.services import (
     agora_local,
     determinar_status_macro,
     montar_op_response,
-    otimizar_e_salvar_logo,
+    otimizar_logo_bytes,
     registrar_historico,
 )
 
@@ -337,21 +338,24 @@ def excluir_op(
     """Remove a OP, seus registros vinculados, PDFs e logomarca física no disco."""
     op = carregar_op_completa(db, op_id)
 
-    pasta_pdfs = settings.pdf_storage_path
-    caminhos_para_apagar = [pasta_pdfs / anexo.caminho_arquivo for anexo in op.anexos]
-    if op.logo_nomenclatura_path:
-        caminhos_para_apagar.append(settings.logo_storage_path / op.logo_nomenclatura_path)
+    anexos_para_apagar = [anexo.caminho_arquivo for anexo in op.anexos]
+    logo_para_apagar = op.logo_nomenclatura_path
 
     db.delete(op)
     db.commit()
 
-    # Remove os PDFs e logomarca físicos após confirmar a remoção no banco de dados
-    for arquivo in caminhos_para_apagar:
-        try:
-            if arquivo.is_file():
-                arquivo.unlink()
-        except OSError:
-            pass
+    for nome_pdf in anexos_para_apagar:
+        storage_provider.remover_arquivo(
+            bucket=settings.SUPABASE_BUCKET_PDFS,
+            nome_arquivo=nome_pdf,
+            pasta_local=settings.pdf_storage_path,
+        )
+    if logo_para_apagar:
+        storage_provider.remover_arquivo(
+            bucket=settings.SUPABASE_BUCKET_LOGOS,
+            nome_arquivo=logo_para_apagar,
+            pasta_local=settings.logo_storage_path,
+        )
 
     gerenciador_sse.publicar("op_removida", {"op_id": op_id})
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -393,10 +397,18 @@ async def enviar_logo_op(
     usuario: Usuario = Depends(obter_usuario_atual),
     db: Session = Depends(get_db),
 ):
-    """Recebe, valida, otimiza via Pillow (<= 400x400 WEBP) e vincula a logomarca à OP."""
+    """Recebe, valida, otimiza via Pillow (<= 400x400 WEBP) e salva no Storage."""
     op = carregar_op_completa(db, op_id)
     conteudo = await arquivo.read(settings.max_logo_size_bytes + 1)
-    nome_novo = otimizar_e_salvar_logo(op_id, conteudo)
+    webp_bytes = otimizar_logo_bytes(conteudo)
+    nome_novo = f"logo_op{op_id}_{uuid4().hex}.webp"
+    storage_provider.salvar_arquivo(
+        bucket=settings.SUPABASE_BUCKET_LOGOS,
+        nome_arquivo=nome_novo,
+        conteudo=webp_bytes,
+        content_type="image/webp",
+        pasta_local=settings.logo_storage_path,
+    )
 
     nome_antigo = op.logo_nomenclatura_path
     op.logo_nomenclatura_path = nome_novo
@@ -412,12 +424,11 @@ async def enviar_logo_op(
     db.commit()
 
     if nome_antigo:
-        caminho_antigo = settings.logo_storage_path / nome_antigo
-        try:
-            if caminho_antigo.is_file():
-                caminho_antigo.unlink()
-        except OSError:
-            pass
+        storage_provider.remover_arquivo(
+            bucket=settings.SUPABASE_BUCKET_LOGOS,
+            nome_arquivo=nome_antigo,
+            pasta_local=settings.logo_storage_path,
+        )
 
     op_atualizada = carregar_op_completa(db, op_id)
     gerenciador_sse.publicar("logo_atualizada", {"op_id": op_id})
@@ -427,10 +438,18 @@ async def enviar_logo_op(
 
 @router.get("/{op_id}/logo")
 def obter_logo_op(op_id: int, db: Session = Depends(get_db)):
-    """Serve a logomarca otimizada do cliente (leitura pública para /tv e /operacao)."""
+    """Serve a logomarca otimizada do disco local ou redireciona via URL assinada Supabase."""
     op = db.get(OrdemProducao, op_id)
     if not op or not op.logo_nomenclatura_path:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Logomarca não encontrada.")
+
+    if settings.usar_supabase_storage:
+        url_assinada = storage_provider.gerar_url_assinada(
+            bucket=settings.SUPABASE_BUCKET_LOGOS,
+            nome_arquivo=op.logo_nomenclatura_path,
+            expiracao_segundos=3600,
+        )
+        return RedirectResponse(url=url_assinada, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
 
     pasta_base = settings.logo_storage_path.resolve()
     caminho = (pasta_base / op.logo_nomenclatura_path).resolve()
@@ -469,12 +488,11 @@ def remover_logo_op(
         )
         db.commit()
 
-        caminho_antigo = settings.logo_storage_path / nome_antigo
-        try:
-            if caminho_antigo.is_file():
-                caminho_antigo.unlink()
-        except OSError:
-            pass
+        storage_provider.remover_arquivo(
+            bucket=settings.SUPABASE_BUCKET_LOGOS,
+            nome_arquivo=nome_antigo,
+            pasta_local=settings.logo_storage_path,
+        )
 
         gerenciador_sse.publicar("logo_atualizada", {"op_id": op_id})
 

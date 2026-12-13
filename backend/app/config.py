@@ -64,12 +64,24 @@ class Settings(BaseSettings):
 
     # Origens permitidas no CORS (separadas por vírgula) durante desenvolvimento local.
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    # URL oficial do frontend em produção (ex.: https://sbm-kanban.vercel.app)
+    FRONTEND_URL: str = ""
+
+    # --- Supabase (Banco + Storage em Nuvem - Etapa 4) ---
+    # Se SUPABASE_URL e SUPABASE_SERVICE_KEY estiverem vazios, o sistema salva
+    # PDFs e logomarcas localmente em ./storage (modo On-Premise Docker).
+    SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_KEY: str = ""
+    SUPABASE_BUCKET_PDFS: str = "desenhos-op"
+    SUPABASE_BUCKET_LOGOS: str = "logos-nomenclatura"
 
     # --- Autenticação JWT e RBAC (Etapa 1) ---
     JWT_SECRET_KEY: str = "dev-secret-change-in-production-sbm-kanban-2026"
     JWT_EXPIRE_MINUTES: int = 720  # 12 horas (turno completo)
     ADMIN_USER: str = "admin@sbmfundicao.com.br"
     ADMIN_PASSWORD: str = "admin123"
+    INITIAL_ADMIN_LOGIN: str = ""
+    INITIAL_ADMIN_PASSWORD: str = ""
     # Token fixo de leitura apenas para o Painel TV (/tv?k=<TV_READ_TOKEN>)
     TV_READ_TOKEN: str = "sbm_fabrica_2026"
 
@@ -134,8 +146,28 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        """Converte a string CORS_ORIGINS em lista limpa de URLs."""
-        return [item.strip() for item in self.CORS_ORIGINS.split(",") if item.strip()]
+        """Combina CORS_ORIGINS com FRONTEND_URL (Vercel) sem duplicidades."""
+        origens = [item.strip().rstrip("/") for item in self.CORS_ORIGINS.split(",") if item.strip()]
+        if self.FRONTEND_URL and self.FRONTEND_URL.strip():
+            url_prod = self.FRONTEND_URL.strip().rstrip("/")
+            if url_prod not in origens:
+                origens.append(url_prod)
+        return origens
+
+    @property
+    def usar_supabase_storage(self) -> bool:
+        """Retorna True quando o projeto estiver configurado para usar Supabase Storage."""
+        return bool(self.SUPABASE_URL.strip() and self.SUPABASE_SERVICE_KEY.strip())
+
+    @property
+    def admin_login_inicial(self) -> str:
+        """Aceita INITIAL_ADMIN_LOGIN ou fallback para ADMIN_USER."""
+        return (self.INITIAL_ADMIN_LOGIN or self.ADMIN_USER).strip().lower()
+
+    @property
+    def admin_senha_inicial(self) -> str:
+        """Aceita INITIAL_ADMIN_PASSWORD ou fallback para ADMIN_PASSWORD."""
+        return self.INITIAL_ADMIN_PASSWORD or self.ADMIN_PASSWORD
 
 
 # Instância única compartilhada por todo o backend
