@@ -30,6 +30,7 @@ storage/pdfs/*
 !storage/pdfs/.gitkeep
 storage/logos/*
 !storage/logos/.gitkeep
+backups/
 
 # Sistema Operacional / IDEs
 .DS_Store
