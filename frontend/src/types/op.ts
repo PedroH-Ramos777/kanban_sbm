@@ -95,6 +95,13 @@ export interface PainelTVResponse {
   ordens: OrdemProducao[];
 }
 
+export interface PainelSnapshotResponse {
+  atualizado_em: string;
+  dias_uteis_atencao: number;
+  feriados: Feriado[];
+  ordens: OrdemProducao[];
+}
+
 export interface Feriado {
   data: string; // YYYY-MM-DD
   descricao: string;

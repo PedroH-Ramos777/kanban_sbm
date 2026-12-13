@@ -14,7 +14,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from app.auth import exigir_acesso_leitura_tv, exigir_admin
+from app.auth import exigir_admin
 from app.database import get_db
 from app.models import Feriado
 from app.realtime import gerenciador_sse
@@ -25,10 +25,9 @@ router = APIRouter(prefix="/api/feriados", tags=["Feriados"])
 
 @router.get("", response_model=list[FeriadoResponse])
 def listar_feriados(
-    _acesso: None = Depends(exigir_acesso_leitura_tv),
     db: Session = Depends(get_db),
 ):
-    """Lista todos os feriados cadastrados em ordem cronológica."""
+    """Lista todos os feriados cadastrados em ordem cronológica (leitura pública para cálculo na TV)."""
     return db.query(Feriado).order_by(Feriado.data.asc()).all()
 
 

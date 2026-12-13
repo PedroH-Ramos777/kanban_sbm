@@ -16,18 +16,51 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session, joinedload
 
+from app.config import settings
 from app.database import get_db
-from app.models import OrdemProducao, StatusMacro
+from app.models import Feriado, OrdemProducao, StatusMacro
 from app.realtime import (
     INTERVALO_HEARTBEAT_SEGUNDOS,
     formatar_sse,
     gerenciador_sse,
 )
 from app.routers.ops import carregar_feriados
-from app.schemas import PainelTVResponse
-from app.services import montar_painel_tv
+from app.schemas import FeriadoResponse, PainelSnapshotResponse, PainelTVResponse
+from app.services import agora_local, hoje_local, montar_op_response, montar_painel_tv
 
 router = APIRouter(prefix="/api/painel", tags=["Painel TV"])
+
+
+@router.get("", response_model=PainelSnapshotResponse)
+def obter_snapshot_painel(db: Session = Depends(get_db)):
+    """
+    Endpoint leve de sincronização e keep-alive (polling de 30s da Etapa 5).
+    Retorna todas as OPs (FAZER, FAZENDO e FEITO), feriados cadastrados e o
+    limiar de atenção para alimentar o cache offline resiliente da TV.
+    """
+    todas_ops = (
+        db.query(OrdemProducao)
+        .options(
+            joinedload(OrdemProducao.itens),
+            joinedload(OrdemProducao.etapas),
+            joinedload(OrdemProducao.anexos),
+        )
+        .order_by(OrdemProducao.data_entrega.asc(), OrdemProducao.id.asc())
+        .all()
+    )
+    lista_feriados = db.query(Feriado).order_by(Feriado.data.asc()).all()
+    conjunto_feriados = {f.data for f in lista_feriados}
+    hoje = hoje_local()
+
+    return PainelSnapshotResponse(
+        atualizado_em=agora_local(),
+        dias_uteis_atencao=settings.DIAS_UTEIS_ATENCAO,
+        feriados=[FeriadoResponse.model_validate(f) for f in lista_feriados],
+        ordens=[
+            montar_op_response(op, conjunto_feriados, data_referencia=hoje)
+            for op in todas_ops
+        ],
+    )
 
 
 @router.get("/tv", response_model=PainelTVResponse)

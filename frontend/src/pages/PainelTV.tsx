@@ -3,27 +3,23 @@
  * pages/PainelTV.tsx — Painel Kanban de Gestão à Vista (/tv) — SBM Fundição
  * =============================================================================
  * Responsabilidade:
- *   Tela principal para TV 50–55" no chão de fábrica, seguindo estritamente o
- *   Design System industrial claro (`bg-slate-50`, cards `bg-white`, `100vh` sem
- *   rolagem global, zero efeitos neon ou glassmorphism):
- *     - Cabeçalho (`Header`): logo oficial SBM Fundição, título, data, relógio
- *       (`tabular-nums`) e indicador `AO VIVO` em tempo real via SSE.
- *     - Faixa de Indicadores (`KPIBar`): Total de OPs, Em Produção, A Iniciar,
- *       Concluídas e Atrasadas.
- *     - Quadro Kanban (`KanbanBoard`): 3 colunas lado a lado — FAZER (`a_iniciar`),
- *       FAZENDO (`em_producao`) e FEITO (`concluida`).
- *
- * Onde ajustar parâmetros da TV:
- *   - `MAX_CARDS_POR_COLUNA_TV`: quantos cards exibir por página em cada coluna
- *     antes de ativar a paginação automática (carrossel) dentro da coluna.
- *     Defina um número alto (ex.: 99) se preferir usar apenas rolagem ou poucas OPs.
- *   - `INTERVALO_CARROSSEL_SEGUNDOS`: intervalo em segundos entre trocas de página.
- *   - `RELOAD_SEGURANCA_MINUTOS`: atualização silenciosa periódica para recalcular
- *     prazos automaticamente na virada da meia-noite.
+ *   Tela principal para TV 50–55" no chão de fábrica (Conde / Jacumã), seguindo
+ *   estritamente o Design System industrial claro (`bg-slate-50`, cards `bg-white`,
+ *   `100vh` sem rolagem global) e a Resiliência Offline da Etapa 5:
+ *     1. Cache Local Silencioso: persiste OPs + feriados no `localStorage` e
+ *        armazena logomarcas dos clientes localmente (Data URL + Cache API),
+ *        exibindo o cache imediatamente durante o Cold Start com aviso discreto
+ *        `"Sincronizando servidor..."`.
+ *     2. Estratégia Híbrida: SSE para tempo real instantâneo + polling leve
+ *        `GET /api/painel` a cada 30s para manter o servidor acordado.
+ *     3. Modo Offline Anti-F5 e Cálculo Local: nunca chama `window.location.reload()`,
+ *        mantém todos os cards e logomarcas visíveis no cache, altera o selo para
+ *        `"OFFLINE (última att: HH:MM)"` (âmbar), reconecta a cada 10s e recalcula
+ *        localmente os dias úteis e o alerta de 3 dias úteis ("Em Atenção").
  * =============================================================================
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -31,76 +27,203 @@ import {
   Clock,
   Layers,
   PlayCircle,
+  RefreshCw,
   Settings,
 } from "lucide-react";
 
 import { CardOP } from "../components/CardOP";
 import {
   conectarStreamPainel,
-  listarOPs,
-  type StatusConexaoSSE,
+  obterPainelSnapshot,
+  resolverUrlLogo,
 } from "../services/api";
-import type { OrdemProducao } from "../types/op";
+import type { Feriado, OrdemProducao } from "../types/op";
+import {
+  carregarMapaLogosCache,
+  carregarSnapshotTV,
+  DIAS_UTEIS_ATENCAO_PADRAO,
+  formatarHoraSincronizacao,
+  obterDataISOEmFortaleza,
+  recalcularOrdensLocalmente,
+  salvarSnapshotTV,
+  sincronizarCacheLogos,
+} from "../utils/tvOffline";
 
 // -----------------------------------------------------------------------------
-// Parâmetros ajustáveis do Painel TV (50–55")
+// Parâmetros ajustáveis do Painel TV (50–55") e Resiliência (Etapa 5)
 // -----------------------------------------------------------------------------
 const MAX_CARDS_POR_COLUNA_TV = 4;
 const INTERVALO_CARROSSEL_SEGUNDOS = 12;
-const RELOAD_SEGURANCA_MINUTOS = 5;
+export const INTERVALO_POLLING_KEEPALIVE_SEGUNDOS = 30;
+export const INTERVALO_RECONEXAO_OFFLINE_SEGUNDOS = 10;
+
+type ModoConexaoTV = "sincronizando" | "ao_vivo" | "offline";
 
 export function PainelTV() {
-  const [ordens, setOrdens] = useState<OrdemProducao[]>([]);
-  const [statusSSE, setStatusSSE] = useState<StatusConexaoSSE>("reconectando");
-  const [erro, setErro] = useState<string | null>(null);
+  const snapshotInicial = useMemo(() => carregarSnapshotTV(), []);
+
+  const [ordensBrutas, setOrdensBrutas] = useState<OrdemProducao[]>(
+    () => snapshotInicial?.ordens ?? []
+  );
+  const [feriados, setFeriados] = useState<Feriado[]>(
+    () => snapshotInicial?.feriados ?? []
+  );
+  const [diasUteisAtencao, setDiasUteisAtencao] = useState<number>(
+    () => snapshotInicial?.diasUteisAtencao ?? DIAS_UTEIS_ATENCAO_PADRAO
+  );
+  const [ultimaSincronizacao, setUltimaSincronizacao] = useState<string | null>(
+    () => snapshotInicial?.sincronizadoEm ?? null
+  );
+  const [logosCache, setLogosCache] = useState<Record<string, string>>(() =>
+    carregarMapaLogosCache()
+  );
+  const [modoConexao, setModoConexao] = useState<ModoConexaoTV>("sincronizando");
   const [tickCarrossel, setTickCarrossel] = useState(0);
   const [agora, setAgora] = useState(() => new Date());
+
+  const sincronizandoRef = useRef(false);
+  const montadoRef = useRef(true);
+  const logosCacheRef = useRef<Record<string, string>>(logosCache);
+
+  useEffect(() => {
+    logosCacheRef.current = logosCache;
+  }, [logosCache]);
+
+  useEffect(() => {
+    montadoRef.current = true;
+    return () => {
+      montadoRef.current = false;
+    };
+  }, []);
 
   const tvToken = useMemo(
     () => new URLSearchParams(window.location.search).get("k") ?? undefined,
     []
   );
 
-  const carregarDados = useCallback(async () => {
+  /**
+   * Sincroniza OPs e feriados via `GET /api/painel` sem jamais limpar o estado
+   * atual nem recarregar a página (`window.location.reload()`) em caso de falha.
+   */
+  const sincronizarPainel = useCallback(async () => {
+    if (sincronizandoRef.current) return;
+    sincronizandoRef.current = true;
+
     try {
-      setErro(null);
-      const lista = await listarOPs(undefined, tvToken);
-      setOrdens(lista);
-    } catch (err) {
-      setErro(
-        err instanceof Error ? err.message : "Sem comunicação com a API do Kanban."
-      );
+      const dados = await obterPainelSnapshot(tvToken);
+      if (!montadoRef.current) return;
+
+      const timestampSync = dados.atualizado_em || new Date().toISOString();
+      const limiar =
+        typeof dados.dias_uteis_atencao === "number" && dados.dias_uteis_atencao >= 1
+          ? dados.dias_uteis_atencao
+          : DIAS_UTEIS_ATENCAO_PADRAO;
+
+      setOrdensBrutas(dados.ordens);
+      setFeriados(dados.feriados);
+      setDiasUteisAtencao(limiar);
+      setUltimaSincronizacao(timestampSync);
+      setModoConexao("ao_vivo");
+
+      salvarSnapshotTV({
+        ordens: dados.ordens,
+        feriados: dados.feriados,
+        diasUteisAtencao: limiar,
+        sincronizadoEm: timestampSync,
+      });
+
+      // Atualiza silenciosamente o cache local de logomarcas (Data URL + Cache API)
+      void sincronizarCacheLogos(
+        dados.ordens,
+        logosCacheRef.current,
+        resolverUrlLogo
+      ).then((novoMapa) => {
+        if (montadoRef.current && novoMapa !== logosCacheRef.current) {
+          logosCacheRef.current = novoMapa;
+          setLogosCache(novoMapa);
+        }
+      });
+    } catch {
+      if (montadoRef.current) {
+        setModoConexao("offline");
+      }
+    } finally {
+      sincronizandoRef.current = false;
     }
   }, [tvToken]);
 
-  // Carga inicial + atualização instantânea via SSE + recarga periódica de segurança
+  // Carga inicial + stream SSE em tempo real + eventos online/offline do navegador
   useEffect(() => {
-    carregarDados();
+    void sincronizarPainel();
 
     const desconectar = conectarStreamPainel({
       onAtualizacao: () => {
-        carregarDados();
+        void sincronizarPainel();
       },
-      onStatusConexao: setStatusSSE,
+      onStatusConexao: (status) => {
+        if (status === "reconectando") {
+          // Confirma imediatamente se o servidor caiu; se falhar, entra em modo OFFLINE
+          void sincronizarPainel();
+        }
+      },
       tvToken,
     });
 
-    const timerSeguranca = window.setInterval(
-      carregarDados,
-      RELOAD_SEGURANCA_MINUTOS * 60 * 1000
-    );
+    const lidarOfflineNavegador = () => {
+      setModoConexao("offline");
+    };
+
+    const lidarOnlineNavegador = () => {
+      void sincronizarPainel();
+    };
+
+    window.addEventListener("offline", lidarOfflineNavegador);
+    window.addEventListener("online", lidarOnlineNavegador);
 
     return () => {
       desconectar();
-      window.clearInterval(timerSeguranca);
+      window.removeEventListener("offline", lidarOfflineNavegador);
+      window.removeEventListener("online", lidarOnlineNavegador);
     };
-  }, [carregarDados]);
+  }, [sincronizarPainel, tvToken]);
+
+  // Estratégia híbrida:
+  //   - Online (`ao_vivo`): polling leve a cada 30s para manter o Render acordado.
+  //   - Offline (`offline`): tentativa automática de reconexão a cada 10s (sem F5).
+  useEffect(() => {
+    if (modoConexao === "sincronizando") return;
+
+    const intervaloMs =
+      modoConexao === "offline"
+        ? INTERVALO_RECONEXAO_OFFLINE_SEGUNDOS * 1000
+        : INTERVALO_POLLING_KEEPALIVE_SEGUNDOS * 1000;
+
+    const timer = window.setInterval(() => {
+      void sincronizarPainel();
+    }, intervaloMs);
+
+    return () => window.clearInterval(timer);
+  }, [modoConexao, sincronizarPainel]);
 
   // Relógio atualizado a cada segundo
   useEffect(() => {
     const timerRelogio = window.setInterval(() => setAgora(new Date()), 1000);
     return () => window.clearInterval(timerRelogio);
   }, []);
+
+  // Reavalia localmente no navegador os dias úteis e o alerta de 3 dias úteis ("Em Atenção")
+  const hojeISO = useMemo(() => obterDataISOEmFortaleza(agora), [agora]);
+
+  const ordens = useMemo(
+    () =>
+      recalcularOrdensLocalmente(
+        ordensBrutas,
+        feriados,
+        hojeISO,
+        diasUteisAtencao
+      ),
+    [ordensBrutas, feriados, hojeISO, diasUteisAtencao]
+  );
 
   // Separa as OPs nas 3 colunas do Kanban mantendo atrasadas/urgentes no topo
   const colunas = useMemo(() => {
@@ -174,7 +297,16 @@ export function PainelTV() {
   const pagFazendo = paginarColuna(colunas.fazendo);
   const pagFeito = paginarColuna(colunas.feito);
 
-  // Formatação de data/hora conforme Design System (ex.: "Sex, 11 de Dez de 2026" e "11:46")
+  /** Prioriza a logomarca em cache local (Data URL) para resiliência offline. */
+  const resolverLogoCard = useCallback(
+    (op: OrdemProducao): string | null => {
+      if (!op.logo_url) return null;
+      return logosCache[op.logo_url] ?? resolverUrlLogo(op.logo_url);
+    },
+    [logosCache]
+  );
+
+  // Formatação de data/hora conforme Design System
   const horaFormatada = agora.toLocaleTimeString("pt-BR", {
     hour: "2-digit",
     minute: "2-digit",
@@ -208,7 +340,7 @@ export function PainelTV() {
           </div>
         </div>
 
-        {/* Direita: Data + Separador + Relógio + Indicador AO VIVO */}
+        {/* Direita: Data + Separador + Relógio + Indicador de Conexão */}
         <div className="flex items-center gap-4 shrink-0">
           <span className="text-sm font-medium capitalize text-slate-600">
             {dataFormatada}
@@ -220,20 +352,35 @@ export function PainelTV() {
             {horaFormatada}
           </span>
 
-          <div
-            className={`inline-flex items-center gap-2 rounded border px-2.5 py-1 text-xs font-bold uppercase tracking-wider ${
-              statusSSE === "conectado"
-                ? "border-red-200 bg-red-50 text-red-600"
-                : "border-amber-200 bg-amber-50 text-amber-800"
-            }`}
-          >
-            <span
-              className={`h-2.5 w-2.5 rounded-full ${
-                statusSSE === "conectado" ? "bg-red-600" : "bg-amber-500"
-              }`}
-            />
-            {statusSSE === "conectado" ? "AO VIVO" : "RECONECTANDO"}
-          </div>
+          {modoConexao === "sincronizando" && (
+            <div
+              role="status"
+              className="inline-flex items-center gap-2 rounded border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700"
+            >
+              <RefreshCw className="h-3.5 w-3.5 animate-spin text-slate-600" />
+              Sincronizando servidor...
+            </div>
+          )}
+
+          {modoConexao === "ao_vivo" && (
+            <div
+              role="status"
+              className="inline-flex items-center gap-2 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold tracking-wider text-red-700"
+            >
+              <span className="h-2.5 w-2.5 rounded-full bg-red-600" />
+              AO VIVO
+            </div>
+          )}
+
+          {modoConexao === "offline" && (
+            <div
+              role="status"
+              className="inline-flex items-center gap-2 rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold tracking-wide text-amber-900"
+            >
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+              {`OFFLINE (última att: ${formatarHoraSincronizacao(ultimaSincronizacao)})`}
+            </div>
+          )}
         </div>
       </header>
 
@@ -305,12 +452,6 @@ export function PainelTV() {
         </div>
       </section>
 
-      {erro && (
-        <div className="mx-6 mb-3 shrink-0 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700">
-          {erro} — tentando reconectar automaticamente...
-        </div>
-      )}
-
       {/* 4.3. Quadro Kanban (3 Colunas: FAZER, FAZENDO, FEITO) */}
       <main className="grid min-h-0 flex-1 grid-cols-3 gap-5 px-6 pb-6">
         {/* Coluna 1: FAZER (A Iniciar) */}
@@ -339,7 +480,12 @@ export function PainelTV() {
               </p>
             ) : (
               pagFazer.itens.map((op) => (
-                <CardOP key={op.id} op={op} variante="tv" />
+                <CardOP
+                  key={op.id}
+                  op={op}
+                  variante="tv"
+                  logoSrcOverride={resolverLogoCard(op)}
+                />
               ))
             )}
           </div>
@@ -371,7 +517,12 @@ export function PainelTV() {
               </p>
             ) : (
               pagFazendo.itens.map((op) => (
-                <CardOP key={op.id} op={op} variante="tv" />
+                <CardOP
+                  key={op.id}
+                  op={op}
+                  variante="tv"
+                  logoSrcOverride={resolverLogoCard(op)}
+                />
               ))
             )}
           </div>
@@ -403,7 +554,12 @@ export function PainelTV() {
               </p>
             ) : (
               pagFeito.itens.map((op) => (
-                <CardOP key={op.id} op={op} variante="tv" />
+                <CardOP
+                  key={op.id}
+                  op={op}
+                  variante="tv"
+                  logoSrcOverride={resolverLogoCard(op)}
+                />
               ))
             )}
           </div>

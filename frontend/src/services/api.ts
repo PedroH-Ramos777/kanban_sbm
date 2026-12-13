@@ -11,6 +11,7 @@ import type {
   LoginResponse,
   OrdemProducao,
   OrdemProducaoPayload,
+  PainelSnapshotResponse,
   PainelTVResponse,
   SetorProducao,
   StatusEtapa,
@@ -319,8 +320,16 @@ export async function removerFeriado(dataISO: string): Promise<void> {
 }
 
 // -----------------------------------------------------------------------------
-// Painel TV e Stream Tempo Real (SSE)
+// Painel TV, Snapshot Keep-Alive (Etapa 5) e Stream Tempo Real (SSE)
 // -----------------------------------------------------------------------------
+
+export async function obterPainelSnapshot(tvToken?: string): Promise<PainelSnapshotResponse> {
+  const query = tvToken ? `?k=${encodeURIComponent(tvToken)}` : "";
+  const resp = await fetch(`${API_BASE}/api/painel${query}`, {
+    headers: tvToken ? {} : cabecalhosAuth(),
+  });
+  return tratarResposta<PainelSnapshotResponse>(resp);
+}
 
 export async function obterPainelTV(tvToken?: string): Promise<PainelTVResponse> {
   const query = tvToken ? `?k=${encodeURIComponent(tvToken)}` : "";
@@ -353,31 +362,79 @@ export function conectarStreamPainel(opcoes: {
     params.set("k", opcoes.tvToken);
   }
   const query = params.toString();
-  const fonte = new EventSource(`${API_BASE}/api/painel/stream${query ? `?${query}` : ""}`);
+  const urlStream = `${API_BASE}/api/painel/stream${query ? `?${query}` : ""}`;
 
-  const lidarConectado = () => {
-    opcoes.onStatusConexao?.("conectado");
+  let fonte: EventSource | null = null;
+  let timerReabertura: number | null = null;
+  let encerrado = false;
+
+  const limparTimer = () => {
+    if (timerReabertura !== null) {
+      window.clearTimeout(timerReabertura);
+      timerReabertura = null;
+    }
   };
 
-  const lidarMudanca = () => {
-    opcoes.onStatusConexao?.("conectado");
-    opcoes.onAtualizacao();
+  const iniciarFonte = () => {
+    if (encerrado) return;
+    limparTimer();
+    fonte?.close();
+
+    const novaFonte = new EventSource(urlStream);
+    fonte = novaFonte;
+
+    const lidarConectado = () => {
+      if (!encerrado) {
+        opcoes.onStatusConexao?.("conectado");
+      }
+    };
+
+    const lidarMudanca = () => {
+      if (!encerrado) {
+        opcoes.onStatusConexao?.("conectado");
+        opcoes.onAtualizacao();
+      }
+    };
+
+    novaFonte.addEventListener("conectado", lidarConectado);
+    for (const evento of EVENTOS_ATUALIZACAO_PAINEL) {
+      novaFonte.addEventListener(evento, lidarMudanca);
+    }
+
+    novaFonte.onopen = () => {
+      if (!encerrado) {
+        opcoes.onStatusConexao?.("conectado");
+      }
+    };
+
+    novaFonte.onerror = () => {
+      if (encerrado) return;
+      opcoes.onStatusConexao?.("reconectando");
+      // Caso o navegador encerre definitivamente o EventSource (CLOSED) após queda longa,
+      // recria a conexão automaticamente a cada 10s sem nunca usar window.location.reload()
+      if (novaFonte.readyState === EventSource.CLOSED && timerReabertura === null) {
+        timerReabertura = window.setTimeout(() => {
+          timerReabertura = null;
+          iniciarFonte();
+        }, 10_000);
+      }
+    };
   };
 
-  fonte.addEventListener("conectado", lidarConectado);
-  for (const evento of EVENTOS_ATUALIZACAO_PAINEL) {
-    fonte.addEventListener(evento, lidarMudanca);
-  }
-
-  fonte.onopen = () => {
-    opcoes.onStatusConexao?.("conectado");
+  const aoVoltarOnline = () => {
+    if (!encerrado && (!fonte || fonte.readyState === EventSource.CLOSED)) {
+      iniciarFonte();
+    }
   };
 
-  fonte.onerror = () => {
-    opcoes.onStatusConexao?.("reconectando");
-  };
+  iniciarFonte();
+  window.addEventListener("online", aoVoltarOnline);
 
   return () => {
-    fonte.close();
+    encerrado = true;
+    limparTimer();
+    window.removeEventListener("online", aoVoltarOnline);
+    fonte?.close();
+    fonte = null;
   };
 }

@@ -18,6 +18,7 @@
  * =============================================================================
  */
 
+import { useEffect, useState } from "react";
 import {
   Box,
   Calendar,
@@ -52,6 +53,8 @@ import {
 interface CardOPProps {
   op: OrdemProducao;
   variante: "tv" | "operacao";
+  /** Data URL em cache local na TV para manter a logomarca visível mesmo offline */
+  logoSrcOverride?: string | null;
   setorAtualizando?: SetorProducao | null;
   onAvancarEtapa?: (opId: number, setor: SetorProducao, novoStatus: StatusEtapa) => void;
   onEditar?: (op: OrdemProducao) => void;
@@ -63,6 +66,7 @@ interface CardOPProps {
 export function CardOP({
   op,
   variante,
+  logoSrcOverride,
   setorAtualizando = null,
   onAvancarEtapa,
   onEditar,
@@ -74,7 +78,14 @@ export function CardOP({
   const estiloMacro = ESTILOS_STATUS_MACRO[op.status_macro];
   const ehConcluida = op.status_macro === "concluida";
   const ehEmProducao = op.status_macro === "em_producao";
-  const logoUrl = resolverUrlLogo(op.logo_url);
+  const logoUrl = logoSrcOverride ?? resolverUrlLogo(op.logo_url);
+  const [erroLogo, setErroLogo] = useState(false);
+
+  useEffect(() => {
+    setErroLogo(false);
+  }, [logoUrl]);
+
+  const mostrarLogoTV = ehTV && Boolean(logoUrl) && !erroLogo;
 
   // Conforme o Design System, a barra de progresso aparece em FAZENDO e FEITO
   const mostrarProgresso = ehEmProducao || ehConcluida;
@@ -198,15 +209,15 @@ export function CardOP({
           </div>
         </div>
 
-        {/* Corpo: Cliente, Peças e Entrega (2 colunas na TV quando houver logomarca) */}
+        {/* Corpo: Cliente, Peças e Entrega (2 colunas na TV quando houver logomarca válida) */}
         <div
           className={
-            ehTV && logoUrl
+            mostrarLogoTV
               ? "grid grid-cols-5 items-center gap-3"
               : "space-y-1 text-sm"
           }
         >
-          <div className={ehTV && logoUrl ? "col-span-3 space-y-1 text-sm" : "space-y-1 text-sm"}>
+          <div className={mostrarLogoTV ? "col-span-3 space-y-1 text-sm" : "space-y-1 text-sm"}>
             <div className="flex items-start gap-2 text-slate-800">
               <Users className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
               <span className="shrink-0 font-medium text-slate-500">Cliente:</span>
@@ -232,11 +243,12 @@ export function CardOP({
             </div>
           </div>
 
-          {ehTV && logoUrl && (
+          {mostrarLogoTV && logoUrl && (
             <div className="col-span-2 flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2">
               <img
                 src={logoUrl}
                 alt={`Logomarca ${op.cliente}`}
+                onError={() => setErroLogo(true)}
                 className="max-h-28 w-full object-contain"
               />
             </div>

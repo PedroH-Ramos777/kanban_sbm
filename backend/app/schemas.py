@@ -222,6 +222,19 @@ class FeriadoResponse(FeriadoBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+class PainelSnapshotResponse(BaseModel):
+    """
+    Snapshot completo consumido pela rota `/tv` (Etapa 5 — Keep-Alive 30s + Cache Offline):
+    entrega todas as OPs (FAZER, FAZENDO e FEITO), a lista completa de feriados e o
+    limiar de atenção para que a TV possa recalcular dias úteis localmente caso fique offline.
+    """
+
+    atualizado_em: datetime
+    dias_uteis_atencao: int
+    feriados: list[FeriadoResponse]
+    ordens: list[OPResponse]
+
+
 # ------------------------------------------------------------------------------
 # Schemas de Autenticação e Usuários (Etapa 1)
 # ------------------------------------------------------------------------------
