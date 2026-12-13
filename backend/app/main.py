@@ -13,11 +13,17 @@ Responsabilidade:
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.database import get_db
+from app.rate_limit import limiter
 from app.routers import anexos, auth, feriados, ops, painel
 
 app = FastAPI(
@@ -25,6 +31,8 @@ app = FastAPI(
     description="Backend FastAPI + SSE para gestão à vista no chão de fábrica (Conde - PB).",
     version="1.0.0",
 )
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 # Em produção via Nginx (ou container único), frontend e API ficam na mesma origem.
 # O CORS abaixo garante funcionamento tranquilo em dev local ou domínios extras.
@@ -45,10 +53,19 @@ app.include_router(feriados.router)
 
 
 @app.get("/api/health", tags=["Sistema"])
-def healthcheck():
-    """Endpoint simples usado para checar se a API está no ar."""
+def healthcheck(db: Session = Depends(get_db)):
+    """Testa conectividade da API e do PostgreSQL (`SELECT 1`)."""
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados indisponível.",
+        ) from exc
+
     return {
         "status": "ok",
+        "database": "connected",
         "timezone": settings.TZ,
         "dias_uteis_atencao": settings.DIAS_UTEIS_ATENCAO,
     }

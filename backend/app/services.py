@@ -16,13 +16,21 @@ Onde alterar regras de negócio:
 ================================================================================
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+from io import BytesIO
+from pathlib import Path
 from typing import Iterable
+from uuid import uuid4
+
+from fastapi import HTTPException, status
+from PIL import Image, ImageOps, UnidentifiedImageError
+from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import (
     ORDEM_SETORES,
     EtapaOP,
+    HistoricoOP,
     OrdemProducao,
     StatusEtapa,
     StatusMacro,
@@ -230,15 +238,88 @@ def montar_op_response(
         observacoes=op.observacoes,
         status_macro=StatusMacro(op.status_macro),
         criado_em=op.criado_em,
+        atualizado_em=op.atualizado_em,
         avanco_percentual=avanco,
         dias_uteis_restantes=dias_uteis,
         semaforo=semaforo,
         possui_anexo=total_anexos > 0,
         total_anexos=total_anexos,
+        possui_logo=bool(op.logo_nomenclatura_path),
+        logo_url=(
+            f"/api/ops/{op.id}/logo?v={Path(op.logo_nomenclatura_path).stem}"
+            if op.logo_nomenclatura_path
+            else None
+        ),
         itens=[ItemOPResponse.model_validate(item) for item in op.itens],
         etapas=[EtapaOPResponse.model_validate(etapa) for etapa in etapas_ordenadas],
         anexos=[AnexoOPResponse.model_validate(anexo) for anexo in op.anexos],
     )
+
+
+def registrar_historico(
+    db: Session,
+    op_id: int,
+    usuario_id: int | None,
+    acao: str,
+    detalhes: str,
+) -> None:
+    """Grava uma entrada na trilha de auditoria `historico_op` (sempre em UTC)."""
+    db.add(
+        HistoricoOP(
+            op_id=op_id,
+            usuario_id=usuario_id,
+            acao=acao,
+            detalhes=detalhes,
+            criado_em=datetime.now(timezone.utc),
+        )
+    )
+
+
+FORMATOS_IMAGEM_PERMITIDOS = {"PNG", "JPEG", "WEBP"}
+
+
+def otimizar_e_salvar_logo(op_id: int, conteudo: bytes) -> str:
+    """
+    Valida a assinatura real da imagem com Pillow (PNG/JPEG/WEBP), remove
+    metadados EXIF, redimensiona proporcionalmente para no máximo 400x400 px
+    e grava em `STORAGE_LOGO_DIR` no formato WEBP otimizado.
+    """
+    if len(conteudo) > settings.max_logo_size_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"A logomarca excede o limite máximo de {settings.MAX_LOGO_SIZE_MB} MB.",
+        )
+
+    try:
+        with Image.open(BytesIO(conteudo)) as probe:
+            formato = (probe.format or "").upper()
+            probe.verify()
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Arquivo de imagem inválido. Envie PNG, JPG ou WEBP.",
+        ) from exc
+
+    if formato not in FORMATOS_IMAGEM_PERMITIDOS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Formato não suportado. Utilize PNG, JPG/JPEG ou WEBP.",
+        )
+
+    with Image.open(BytesIO(conteudo)) as img:
+        # Ajusta orientação caso haja EXIF e recria imagem limpa sem metadados
+        img = ImageOps.exif_transpose(img)
+        modo = "RGBA" if img.mode in ("RGBA", "LA", "P") else "RGB"
+        img_limpa = img.convert(modo)
+        img_limpa.thumbnail(
+            (settings.LOGO_MAX_DIM, settings.LOGO_MAX_DIM),
+            Image.Resampling.LANCZOS,
+        )
+
+        nome_arquivo = f"logo_op{op_id}_{uuid4().hex}.webp"
+        destino = settings.logo_storage_path / nome_arquivo
+        img_limpa.save(destino, format="WEBP", quality=85, method=6)
+        return nome_arquivo
 
 
 def montar_painel_tv(

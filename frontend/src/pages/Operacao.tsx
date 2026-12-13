@@ -29,6 +29,7 @@ import {
 
 import { CardOP } from "../components/CardOP";
 import { ModalFeriados } from "../components/ModalFeriados";
+import { ModalHistoricoOP } from "../components/ModalHistoricoOP";
 import { ModalOP } from "../components/ModalOP";
 import { ModalPDF } from "../components/ModalPDF";
 import { ModalUsuarios } from "../components/ModalUsuarios";
@@ -72,6 +73,7 @@ export function Operacao() {
   const [anexoEmVisualizacao, setAnexoEmVisualizacao] = useState<AnexoOP | null>(null);
   const [modalFeriadosAberto, setModalFeriadosAberto] = useState(false);
   const [modalUsuariosAberto, setModalUsuariosAberto] = useState(false);
+  const [opHistorico, setOpHistorico] = useState<OrdemProducao | null>(null);
   const [atualizandoEtapa, setAtualizandoEtapa] = useState<{
     opId: number;
     setor: SetorProducao;
@@ -345,8 +347,9 @@ export function Operacao() {
                   setOpEmEdicao(opSelecionada);
                   setModalOPAberto(true);
                 }}
-                onExcluir={lidarExcluirOP}
+                onExcluir={ehAdmin ? lidarExcluirOP : undefined}
                 onVisualizarPDF={(anexo) => setAnexoEmVisualizacao(anexo)}
+                onVerHistorico={(opSelecionada) => setOpHistorico(opSelecionada)}
               />
             ))}
           </div>
@@ -377,6 +380,11 @@ export function Operacao() {
         aberto={modalUsuariosAberto}
         usuarioLogadoId={usuario?.id}
         onFechar={() => setModalUsuariosAberto(false)}
+      />
+
+      <ModalHistoricoOP
+        op={opHistorico}
+        onFechar={() => setOpHistorico(null)}
       />
     </div>
   );

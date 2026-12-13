@@ -22,6 +22,7 @@ ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV STATIC_DIR=/app/static
 ENV STORAGE_PDF_DIR=/app/storage/pdfs
+ENV STORAGE_LOGO_DIR=/app/storage/logos
 ENV TZ=America/Fortaleza
 
 COPY backend/requirements.txt .
@@ -32,7 +33,7 @@ COPY backend/alembic ./alembic
 COPY backend/app ./app
 COPY --from=frontend-build /frontend/dist /app/static
 
-RUN mkdir -p /app/storage/pdfs
+RUN mkdir -p /app/storage/pdfs /app/storage/logos
 
 EXPOSE 8000
 

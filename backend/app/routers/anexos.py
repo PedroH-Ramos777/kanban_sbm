@@ -15,6 +15,7 @@ Segurança e parâmetros ajustáveis:
 ================================================================================
 """
 
+from datetime import datetime, timezone
 from pathlib import Path
 import re
 from uuid import uuid4
@@ -26,9 +27,10 @@ from sqlalchemy.orm import Session
 from app.auth import exigir_admin, obter_usuario_atual
 from app.config import settings
 from app.database import get_db
-from app.models import AnexoOP, OrdemProducao
+from app.models import AnexoOP, OrdemProducao, Usuario
 from app.realtime import gerenciador_sse
 from app.schemas import AnexoOPResponse
+from app.services import registrar_historico
 
 router = APIRouter(tags=["Anexos PDF"])
 
@@ -66,7 +68,7 @@ def _resolver_caminho_seguro(caminho_arquivo: str) -> Path:
 async def enviar_anexo_pdf(
     op_id: int,
     arquivo: UploadFile = File(...),
-    _usuario=Depends(obter_usuario_atual),
+    usuario: Usuario = Depends(obter_usuario_atual),
     db: Session = Depends(get_db),
 ):
     """Recebe um desenho técnico em PDF, valida e vincula à OP."""
@@ -102,7 +104,7 @@ async def enviar_anexo_pdf(
         partes.append(bloco)
 
     conteudo = b"".join(partes)
-    if not conteudo.startswith(b"%PDF"):
+    if not conteudo.startswith(b"%PDF-"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Arquivo inválido: o conteúdo não corresponde a um PDF válido.",
@@ -118,6 +120,15 @@ async def enviar_anexo_pdf(
         caminho_arquivo=nome_em_disco,
     )
     db.add(anexo)
+    op.atualizado_por_id = usuario.id
+    op.atualizado_em = datetime.now(timezone.utc)
+    registrar_historico(
+        db,
+        op_id=op_id,
+        usuario_id=usuario.id,
+        acao="ANEXAR_PDF",
+        detalhes=f"PDF anexado: {nome_original[:255]}.",
+    )
     db.commit()
     db.refresh(anexo)
 
@@ -155,6 +166,7 @@ def visualizar_anexo_pdf(
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{nome_seguro}"',
+            "X-Content-Type-Options": "nosniff",
         },
     )
 
@@ -162,7 +174,7 @@ def visualizar_anexo_pdf(
 @router.delete("/api/anexos/{anexo_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remover_anexo_pdf(
     anexo_id: int,
-    _admin=Depends(exigir_admin),
+    admin: Usuario = Depends(exigir_admin),
     db: Session = Depends(get_db),
 ):
     """Remove o anexo do banco de dados e apaga o PDF correspondente do disco."""
@@ -174,9 +186,17 @@ def remover_anexo_pdf(
         )
 
     op_id = anexo.op_id
+    nome_anexo = anexo.nome_original
     caminho_arquivo = _resolver_caminho_seguro(anexo.caminho_arquivo)
 
     db.delete(anexo)
+    registrar_historico(
+        db,
+        op_id=op_id,
+        usuario_id=admin.id,
+        acao="REMOVER_PDF",
+        detalhes=f"PDF removido: {nome_anexo}.",
+    )
     db.commit()
 
     try:

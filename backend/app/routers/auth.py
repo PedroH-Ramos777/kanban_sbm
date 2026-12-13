@@ -10,7 +10,7 @@ Rotas:
 ================================================================================
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.auth import (
@@ -22,6 +22,7 @@ from app.auth import (
 )
 from app.database import get_db
 from app.models import Usuario
+from app.rate_limit import limiter
 from app.schemas import (
     LoginRequest,
     TokenResponse,
@@ -35,8 +36,9 @@ router = APIRouter(prefix="/api/auth", tags=["Autenticação"])
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    """Autentica um usuário ativo e devolve o token JWT."""
+@limiter.limit("5/minute")
+def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)):
+    """Autentica um usuário ativo (máx. 5 tentativas/minuto por IP) e devolve JWT."""
     email_normalizado = payload.email.strip().lower()
     usuario = db.query(Usuario).filter(Usuario.email == email_normalizado).first()
 

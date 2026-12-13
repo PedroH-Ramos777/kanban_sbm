@@ -22,12 +22,16 @@ import {
   Box,
   Calendar,
   FileText,
+  History,
+  Image as ImageIcon,
   Loader2,
   Paperclip,
   Pencil,
   Trash2,
   Users,
 } from "lucide-react";
+
+import { resolverUrlLogo } from "../services/api";
 
 import {
   LABELS_STATUS_ETAPA,
@@ -53,6 +57,7 @@ interface CardOPProps {
   onEditar?: (op: OrdemProducao) => void;
   onExcluir?: (op: OrdemProducao) => void;
   onVisualizarPDF?: (anexo: AnexoOP) => void;
+  onVerHistorico?: (op: OrdemProducao) => void;
 }
 
 export function CardOP({
@@ -63,11 +68,13 @@ export function CardOP({
   onEditar,
   onExcluir,
   onVisualizarPDF,
+  onVerHistorico,
 }: CardOPProps) {
   const ehTV = variante === "tv";
   const estiloMacro = ESTILOS_STATUS_MACRO[op.status_macro];
   const ehConcluida = op.status_macro === "concluida";
   const ehEmProducao = op.status_macro === "em_producao";
+  const logoUrl = resolverUrlLogo(op.logo_url);
 
   // Conforme o Design System, a barra de progresso aparece em FAZENDO e FEITO
   const mostrarProgresso = ehEmProducao || ehConcluida;
@@ -143,9 +150,28 @@ export function CardOP({
               {textoBadgePrazo}
             </span>
 
-            {/* Ícones discretos de edição/exclusão no canto superior direito da tela /operacao */}
+            {/* Ícones discretos de histórico/edição/exclusão no canto superior direito da tela /operacao */}
             {!ehTV && (
               <>
+                {logoUrl && (
+                  <span
+                    title="OP possui logomarca do cliente"
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-600"
+                  >
+                    <ImageIcon className="h-3 w-3 text-orange-600" />
+                    Logo
+                  </span>
+                )}
+                {onVerHistorico && (
+                  <button
+                    type="button"
+                    onClick={() => onVerHistorico(op)}
+                    className="rounded p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                    title="Histórico de alterações"
+                  >
+                    <History className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onEditar?.(op)}
@@ -154,44 +180,64 @@ export function CardOP({
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onExcluir?.(op)}
-                  className="rounded p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
-                  title="Excluir OP"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                {onExcluir && (
+                  <button
+                    type="button"
+                    onClick={() => onExcluir(op)}
+                    className="rounded p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                    title="Excluir OP"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </>
             )}
           </div>
         </div>
 
-        {/* Corpo: Cliente, Peças e Entrega */}
-        <div className="space-y-1 text-sm">
-          <div className="flex items-start gap-2 text-slate-800">
-            <Users className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-            <span className="shrink-0 font-medium text-slate-500">Cliente:</span>
-            <span className="font-semibold text-slate-900 break-words">
-              {op.cliente}
-            </span>
+        {/* Corpo: Cliente, Peças e Entrega (2 colunas na TV quando houver logomarca) */}
+        <div
+          className={
+            ehTV && logoUrl
+              ? "grid grid-cols-5 items-center gap-3"
+              : "space-y-1 text-sm"
+          }
+        >
+          <div className={ehTV && logoUrl ? "col-span-3 space-y-1 text-sm" : "space-y-1 text-sm"}>
+            <div className="flex items-start gap-2 text-slate-800">
+              <Users className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+              <span className="shrink-0 font-medium text-slate-500">Cliente:</span>
+              <span className="font-semibold text-slate-900 break-words">
+                {op.cliente}
+              </span>
+            </div>
+
+            <div className="flex items-start gap-2 text-slate-800">
+              <Box className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+              <span className="shrink-0 font-medium text-slate-500">Peças:</span>
+              <span className="leading-snug text-slate-700 break-words">
+                {resumoPecas}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 text-slate-800">
+              <Calendar className="h-4 w-4 shrink-0 text-slate-400" />
+              <span className="font-medium text-slate-500">Entrega:</span>
+              <span className="font-semibold tabular-nums text-slate-900">
+                {formatarDataBR(op.data_entrega)}
+              </span>
+            </div>
           </div>
 
-          <div className="flex items-start gap-2 text-slate-800">
-            <Box className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-            <span className="shrink-0 font-medium text-slate-500">Peças:</span>
-            <span className="leading-snug text-slate-700 break-words">
-              {resumoPecas}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 text-slate-800">
-            <Calendar className="h-4 w-4 shrink-0 text-slate-400" />
-            <span className="font-medium text-slate-500">Entrega:</span>
-            <span className="font-semibold tabular-nums text-slate-900">
-              {formatarDataBR(op.data_entrega)}
-            </span>
-          </div>
+          {ehTV && logoUrl && (
+            <div className="col-span-2 flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2">
+              <img
+                src={logoUrl}
+                alt={`Logomarca ${op.cliente}`}
+                className="max-h-28 w-full object-contain"
+              />
+            </div>
+          )}
         </div>
 
         {/* Observação completa quando preenchida */}

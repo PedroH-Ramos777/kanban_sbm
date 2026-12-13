@@ -18,7 +18,7 @@ COPY alembic.ini .
 COPY ./alembic ./alembic
 COPY ./app ./app
 
-RUN mkdir -p /app/storage/pdfs
+RUN mkdir -p /app/storage/pdfs /app/storage/logos
 
 EXPOSE 8000
 

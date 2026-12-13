@@ -7,6 +7,7 @@
 import type {
   AnexoOP,
   Feriado,
+  HistoricoOP,
   LoginResponse,
   OrdemProducao,
   OrdemProducaoPayload,
@@ -253,6 +254,43 @@ export async function removerAnexoPDF(anexoId: number): Promise<void> {
 }
 
 // -----------------------------------------------------------------------------
+// Logomarca do Cliente e Trilha de Auditoria (Etapa 2)
+// -----------------------------------------------------------------------------
+
+export async function enviarLogoOP(opId: number, arquivo: File): Promise<OrdemProducao> {
+  const formData = new FormData();
+  formData.append("arquivo", arquivo);
+
+  const resp = await fetch(`${API_BASE}/api/ops/${opId}/logo`, {
+    method: "POST",
+    headers: cabecalhosAuth(),
+    body: formData,
+  });
+  return tratarResposta<OrdemProducao>(resp);
+}
+
+export async function removerLogoOP(opId: number): Promise<OrdemProducao> {
+  const resp = await fetch(`${API_BASE}/api/ops/${opId}/logo`, {
+    method: "DELETE",
+    headers: cabecalhosAuth(),
+  });
+  return tratarResposta<OrdemProducao>(resp);
+}
+
+export async function listarHistoricoOP(opId: number): Promise<HistoricoOP[]> {
+  const resp = await fetch(`${API_BASE}/api/ops/${opId}/historico`, {
+    headers: cabecalhosAuth(),
+  });
+  return tratarResposta<HistoricoOP[]>(resp);
+}
+
+export function resolverUrlLogo(logoUrl: string | null | undefined): string | null {
+  if (!logoUrl) return null;
+  if (logoUrl.startsWith("http")) return logoUrl;
+  return `${API_BASE}${logoUrl}`;
+}
+
+// -----------------------------------------------------------------------------
 // Feriados
 // -----------------------------------------------------------------------------
 
@@ -301,6 +339,7 @@ const EVENTOS_ATUALIZACAO_PAINEL = [
   "etapa_atualizada",
   "anexo_adicionado",
   "anexo_removido",
+  "logo_atualizada",
   "feriados_atualizados",
 ] as const;
 

@@ -166,6 +166,9 @@ class OPResponse(BaseModel):
     semaforo: SemaforoResponse
     possui_anexo: bool
     total_anexos: int
+    possui_logo: bool = False
+    logo_url: str | None = None
+    atualizado_em: datetime | None = None
 
     itens: list[ItemOPResponse]
     etapas: list[EtapaOPResponse]
@@ -258,3 +261,18 @@ class UsuarioStatusUpdate(BaseModel):
 
 class UsuarioSenhaUpdate(BaseModel):
     nova_senha: str = Field(..., min_length=6, max_length=128)
+
+
+# ------------------------------------------------------------------------------
+# Schema de Trilha de Auditoria (Etapa 2)
+# ------------------------------------------------------------------------------
+
+
+class HistoricoOPResponse(BaseModel):
+    id: int
+    op_id: int
+    usuario_id: int | None
+    usuario_nome: str
+    acao: str
+    detalhes: str
+    criado_em: datetime

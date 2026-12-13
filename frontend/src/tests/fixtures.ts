@@ -41,6 +41,8 @@ export function criarOPMock(parcial: Partial<OrdemProducao> = {}): OrdemProducao
     },
     possui_anexo: parcial.possui_anexo ?? false,
     total_anexos: parcial.total_anexos ?? 0,
+    possui_logo: parcial.possui_logo ?? false,
+    logo_url: parcial.logo_url ?? null,
     itens: parcial.itens ?? [{ id: 1, produto: "SBM-600 - ESPUMA", quantidade: 10 }],
     etapas: parcial.etapas ?? [
       { id: id * 10 + 1, setor: "modelagem", status: statusPadrao, atualizado_em: "2026-12-11T08:00:00-03:00" },

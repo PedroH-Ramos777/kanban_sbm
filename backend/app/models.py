@@ -17,7 +17,7 @@ Onde alterar se precisar:
 ================================================================================
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from enum import Enum
 
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
@@ -106,8 +106,23 @@ class OrdemProducao(Base):
         nullable=False,
         default=agora_local,
     )
+    criado_por_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("usuarios.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    atualizado_por_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("usuarios.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    atualizado_em: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    logo_nomenclatura_path: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    # Relacionamentos com exclusão em cascata: ao excluir a OP, apaga itens, etapas e anexos.
+    # Relacionamentos com exclusão em cascata: ao excluir a OP, apaga itens, etapas, anexos e histórico.
     itens: Mapped[list["ItemOP"]] = relationship(
         "ItemOP",
         back_populates="op",
@@ -125,6 +140,12 @@ class OrdemProducao(Base):
         back_populates="op",
         cascade="all, delete-orphan",
         order_by="AnexoOP.criado_em.desc()",
+    )
+    historico: Mapped[list["HistoricoOP"]] = relationship(
+        "HistoricoOP",
+        back_populates="op",
+        cascade="all, delete-orphan",
+        order_by="HistoricoOP.criado_em.desc()",
     )
 
 
@@ -234,3 +255,33 @@ class Usuario(Base):
         nullable=False,
         default=agora_local,
     )
+
+
+class HistoricoOP(Base):
+    """Trilha de auditoria registrando todas as ações realizadas em cada OP."""
+
+    __tablename__ = "historico_op"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    op_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("ordens_producao.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    usuario_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("usuarios.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    acao: Mapped[str] = mapped_column(String(60), nullable=False)
+    detalhes: Mapped[str] = mapped_column(Text, nullable=False)
+    criado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+    op: Mapped["OrdemProducao"] = relationship("OrdemProducao", back_populates="historico")
+    usuario: Mapped["Usuario | None"] = relationship("Usuario")

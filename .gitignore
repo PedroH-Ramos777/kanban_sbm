@@ -25,9 +25,11 @@ e2e/test-results/
 e2e/playwright-report/
 npm-debug.log*
 
-# Armazenamento local de PDFs (mantém a pasta no repositório via .gitkeep)
+# Armazenamento local de PDFs e logomarcas (mantém as pastas via .gitkeep)
 storage/pdfs/*
 !storage/pdfs/.gitkeep
+storage/logos/*
+!storage/logos/.gitkeep
 
 # Sistema Operacional / IDEs
 .DS_Store

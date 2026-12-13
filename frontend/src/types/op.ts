@@ -64,6 +64,9 @@ export interface OrdemProducao {
   semaforo: Semaforo;
   possui_anexo: boolean;
   total_anexos: number;
+  possui_logo?: boolean;
+  logo_url?: string | null;
+  atualizado_em?: string | null;
   itens: ItemOP[];
   etapas: EtapaOP[];
   anexos: AnexoOP[];
@@ -111,6 +114,16 @@ export interface LoginResponse {
   access_token: string;
   token_type: string;
   usuario: UsuarioLogado;
+}
+
+export interface HistoricoOP {
+  id: number;
+  op_id: number;
+  usuario_id: number | null;
+  usuario_nome: string;
+  acao: string;
+  detalhes: string;
+  criado_em: string;
 }
 
 // -----------------------------------------------------------------------------

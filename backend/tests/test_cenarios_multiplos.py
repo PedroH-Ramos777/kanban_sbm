@@ -65,6 +65,11 @@ def _criar_cliente_teste():
         perfil=PerfilUsuario.ADMIN.value,
         ativo=True,
     )
+    with SessionTeste() as db_init:
+        db_init.add(usuario_teste)
+        db_init.commit()
+        db_init.refresh(usuario_teste)
+        db_init.expunge(usuario_teste)
     app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[obter_usuario_atual] = lambda: usuario_teste
     app.dependency_overrides[exigir_admin] = lambda: usuario_teste

@@ -92,4 +92,19 @@ describe("CardOP", () => {
     await user.click(screen.getByRole("button", { name: /Ver PDF/i }));
     expect(onVisualizarPDF).toHaveBeenCalledWith(op.anexos[0]);
   });
+
+  it("exibe logomarca do cliente em layout de 2 colunas na TV quando houver logo_url", () => {
+    const op = criarOPMock({
+      id: 9,
+      cliente: "Neoenergia",
+      status_macro: "em_producao",
+      possui_logo: true,
+      logo_url: "/api/ops/9/logo?v=abc",
+    });
+
+    render(<CardOP op={op} variante="tv" />);
+    const img = screen.getByRole("img", { name: /Logomarca Neoenergia/i });
+    expect(img).toHaveAttribute("src", "/api/ops/9/logo?v=abc");
+    expect(img).toHaveClass("max-h-28");
+  });
 });

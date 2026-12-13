@@ -43,9 +43,16 @@ class Settings(BaseSettings):
     # Se usar caminho relativo fora do Docker, será resolvido a partir da raiz do projeto.
     STORAGE_PDF_DIR: str = str(REPO_ROOT / "storage" / "pdfs")
 
+    # Pasta onde as logomarcas/nomenclaturas dos clientes serão armazenadas.
+    STORAGE_LOGO_DIR: str = str(REPO_ROOT / "storage" / "logos")
+
     # Limite máximo permitido por arquivo PDF enviado (em Megabytes).
     # Lembre-se de manter este número igual ao `client_max_body_size` do Nginx.
     MAX_PDF_SIZE_MB: int = 25
+
+    # Limite máximo da logomarca do cliente antes da otimização (em Megabytes)
+    MAX_LOGO_SIZE_MB: int = 5
+    LOGO_MAX_DIM: int = 400
 
     # Limiar de dias úteis para o semáforo ficar Amarelo ("Em Atenção").
     # Exemplo: com valor 3:
@@ -100,12 +107,26 @@ class Settings(BaseSettings):
         return self.MAX_PDF_SIZE_MB * 1024 * 1024
 
     @property
+    def max_logo_size_bytes(self) -> int:
+        """Converte o limite de MB para bytes para validação de logomarca."""
+        return self.MAX_LOGO_SIZE_MB * 1024 * 1024
+
+    @property
     def pdf_storage_path(self) -> Path:
         """
         Retorna o Path absoluto da pasta de PDFs e garante que ela exista no disco.
         Se STORAGE_PDF_DIR for relativo, resolve a partir da raiz do repositório.
         """
         caminho = Path(self.STORAGE_PDF_DIR)
+        if not caminho.is_absolute():
+            caminho = (REPO_ROOT / caminho).resolve()
+        caminho.mkdir(parents=True, exist_ok=True)
+        return caminho
+
+    @property
+    def logo_storage_path(self) -> Path:
+        """Retorna o Path absoluto da pasta de logomarcas e garante que ela exista."""
+        caminho = Path(self.STORAGE_LOGO_DIR)
         if not caminho.is_absolute():
             caminho = (REPO_ROOT / caminho).resolve()
         caminho.mkdir(parents=True, exist_ok=True)

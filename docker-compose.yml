@@ -42,8 +42,9 @@ services:
     env_file:
       - .env
     volumes:
-      # Mantém os PDFs gravados fora do container, na pasta local ./storage/pdfs
+      # Mantém os PDFs e logomarcas gravados fora do container, nas pastas locais
       - ./storage/pdfs:/app/storage/pdfs
+      - ./storage/logos:/app/storage/logos
     ports:
       - "8000:8000"
 
