@@ -250,3 +250,11 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     usuario: UsuarioResponse
+
+
+class UsuarioStatusUpdate(BaseModel):
+    ativo: bool
+
+
+class UsuarioSenhaUpdate(BaseModel):
+    nova_senha: str = Field(..., min_length=6, max_length=128)

@@ -129,7 +129,7 @@ def listar_ops(
 @router.post("", response_model=OPResponse, status_code=status.HTTP_201_CREATED)
 def criar_op(
     payload: OPCreate,
-    _admin=Depends(exigir_admin),
+    _usuario=Depends(obter_usuario_atual),
     db: Session = Depends(get_db),
 ):
     """Cadastra uma nova OP com seus itens e inicializa os 4 setores como `pendente`."""
@@ -191,7 +191,7 @@ def obter_op(
 def atualizar_op(
     op_id: int,
     payload: OPUpdate,
-    _admin=Depends(exigir_admin),
+    _usuario=Depends(obter_usuario_atual),
     db: Session = Depends(get_db),
 ):
     """Atualiza os dados gerais e a lista de itens de uma OP existente."""

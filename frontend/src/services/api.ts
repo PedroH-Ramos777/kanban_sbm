@@ -105,6 +105,51 @@ export async function fazerLogin(email: string, senha: string): Promise<LoginRes
   return dados;
 }
 
+export async function listarUsuarios(): Promise<UsuarioLogado[]> {
+  const resp = await fetch(`${API_BASE}/api/auth/usuarios`, {
+    headers: cabecalhosAuth(),
+  });
+  return tratarResposta<UsuarioLogado[]>(resp);
+}
+
+export async function criarUsuario(payload: {
+  nome: string;
+  email: string;
+  senha: string;
+  perfil: "admin" | "operador";
+}): Promise<UsuarioLogado> {
+  const resp = await fetch(`${API_BASE}/api/auth/usuarios`, {
+    method: "POST",
+    headers: cabecalhosAuth({ "Content-Type": "application/json" }),
+    body: JSON.stringify(payload),
+  });
+  return tratarResposta<UsuarioLogado>(resp);
+}
+
+export async function alterarStatusUsuario(
+  usuarioId: number,
+  ativo: boolean
+): Promise<UsuarioLogado> {
+  const resp = await fetch(`${API_BASE}/api/auth/usuarios/${usuarioId}/status`, {
+    method: "PATCH",
+    headers: cabecalhosAuth({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ ativo }),
+  });
+  return tratarResposta<UsuarioLogado>(resp);
+}
+
+export async function redefinirSenhaUsuario(
+  usuarioId: number,
+  novaSenha: string
+): Promise<UsuarioLogado> {
+  const resp = await fetch(`${API_BASE}/api/auth/usuarios/${usuarioId}/senha`, {
+    method: "PATCH",
+    headers: cabecalhosAuth({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ nova_senha: novaSenha }),
+  });
+  return tratarResposta<UsuarioLogado>(resp);
+}
+
 // -----------------------------------------------------------------------------
 // Ordens de Produção (OPs) e Etapas
 // -----------------------------------------------------------------------------

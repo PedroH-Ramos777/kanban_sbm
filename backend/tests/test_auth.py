@@ -119,7 +119,18 @@ def test_fluxo_jwt_rbac_e_tv_token():
         assert r_login_op.status_code == 200
         headers_op = {"Authorization": f"Bearer {r_login_op.json()['access_token']}"}
 
-        # Operador pode avançar etapa, mas recebe 403 ao tentar criar/excluir OP
+        # Operador pode criar OP e avançar etapa, mas recebe 403 ao tentar excluir OP ou gerenciar usuários
+        r_op_operador = client.post(
+            "/api/ops",
+            headers=headers_op,
+            json={
+                "cliente": "OP do Operador",
+                "data_pedido": hoje,
+                "data_entrega": hoje,
+                "itens": [{"produto": "P1", "quantidade": 1}],
+            },
+        )
+        assert r_op_operador.status_code == 201
         assert (
             client.patch(
                 f"/api/ops/{op_id}/etapas/modelagem",
@@ -128,20 +139,26 @@ def test_fluxo_jwt_rbac_e_tv_token():
             ).status_code
             == 200
         )
+        assert client.delete(f"/api/ops/{op_id}", headers=headers_op).status_code == 403
+        assert client.get("/api/auth/usuarios", headers=headers_op).status_code == 403
+
+        # Admin desativa o operador -> login do operador passa a ser bloqueado
+        op_user_id = r_user.json()["id"]
+        assert (
+            client.patch(
+                f"/api/auth/usuarios/{op_user_id}/status",
+                headers=headers_admin,
+                json={"ativo": False},
+            ).status_code
+            == 200
+        )
         assert (
             client.post(
-                "/api/ops",
-                headers=headers_op,
-                json={
-                    "cliente": "Proibido",
-                    "data_pedido": hoje,
-                    "data_entrega": hoje,
-                    "itens": [{"produto": "P1", "quantidade": 1}],
-                },
+                "/api/auth/login",
+                json={"email": "operador@sbm.local", "senha": "senha_operador_123"},
             ).status_code
             == 403
         )
-        assert client.delete(f"/api/ops/{op_id}", headers=headers_op).status_code == 403
 
         # 5. TV lê normalmente sem token, mas não escreve sem JWT
         assert client.get("/api/ops").status_code == 200

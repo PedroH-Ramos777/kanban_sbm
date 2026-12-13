@@ -24,12 +24,14 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Users,
 } from "lucide-react";
 
 import { CardOP } from "../components/CardOP";
 import { ModalFeriados } from "../components/ModalFeriados";
 import { ModalOP } from "../components/ModalOP";
 import { ModalPDF } from "../components/ModalPDF";
+import { ModalUsuarios } from "../components/ModalUsuarios";
 import {
   atualizarEtapaOP,
   conectarStreamPainel,
@@ -69,6 +71,7 @@ export function Operacao() {
   const [opEmEdicao, setOpEmEdicao] = useState<OrdemProducao | null>(null);
   const [anexoEmVisualizacao, setAnexoEmVisualizacao] = useState<AnexoOP | null>(null);
   const [modalFeriadosAberto, setModalFeriadosAberto] = useState(false);
+  const [modalUsuariosAberto, setModalUsuariosAberto] = useState(false);
   const [atualizandoEtapa, setAtualizandoEtapa] = useState<{
     opId: number;
     setor: SetorProducao;
@@ -195,14 +198,24 @@ export function Operacao() {
             )}
 
             {ehAdmin && (
-              <button
-                type="button"
-                onClick={() => setModalFeriadosAberto(true)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-              >
-                <CalendarDays className="h-4 w-4 text-orange-600" />
-                Feriados
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setModalUsuariosAberto(true)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  <Users className="h-4 w-4 text-slate-600" />
+                  Usuários
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModalFeriadosAberto(true)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  <CalendarDays className="h-4 w-4 text-orange-600" />
+                  Feriados
+                </button>
+              </>
             )}
 
             <a
@@ -215,19 +228,17 @@ export function Operacao() {
               Abrir Painel TV
             </a>
 
-            {ehAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  setOpEmEdicao(null);
-                  setModalOPAberto(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-md bg-orange-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-700"
-              >
-                <Plus className="h-4 w-4" />
-                Nova OP
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setOpEmEdicao(null);
+                setModalOPAberto(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md bg-orange-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-700"
+            >
+              <Plus className="h-4 w-4" />
+              Nova OP
+            </button>
 
             <button
               type="button"
@@ -360,6 +371,12 @@ export function Operacao() {
         aberto={modalFeriadosAberto}
         onFechar={() => setModalFeriadosAberto(false)}
         onAtualizado={carregarOPs}
+      />
+
+      <ModalUsuarios
+        aberto={modalUsuariosAberto}
+        usuarioLogadoId={usuario?.id}
+        onFechar={() => setModalUsuariosAberto(false)}
       />
     </div>
   );

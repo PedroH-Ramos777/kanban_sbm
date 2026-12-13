@@ -22,7 +22,14 @@ from app.auth import (
 )
 from app.database import get_db
 from app.models import Usuario
-from app.schemas import LoginRequest, TokenResponse, UsuarioCreate, UsuarioResponse
+from app.schemas import (
+    LoginRequest,
+    TokenResponse,
+    UsuarioCreate,
+    UsuarioResponse,
+    UsuarioSenhaUpdate,
+    UsuarioStatusUpdate,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["Autenticação"])
 
@@ -93,3 +100,45 @@ def criar_usuario(
     db.commit()
     db.refresh(novo)
     return novo
+
+
+@router.patch("/usuarios/{usuario_id}/status", response_model=UsuarioResponse)
+def alterar_status_usuario(
+    usuario_id: int,
+    payload: UsuarioStatusUpdate,
+    admin: Usuario = Depends(exigir_admin),
+    db: Session = Depends(get_db),
+):
+    """Ativa ou desativa uma conta sem apagar seu histórico (restrito a admin)."""
+    if usuario_id == admin.id and not payload.ativo:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Você não pode desativar a própria conta logada.",
+        )
+
+    usuario = db.get(Usuario, usuario_id)
+    if not usuario:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+
+    usuario.ativo = payload.ativo
+    db.commit()
+    db.refresh(usuario)
+    return usuario
+
+
+@router.patch("/usuarios/{usuario_id}/senha", response_model=UsuarioResponse)
+def redefinir_senha_usuario(
+    usuario_id: int,
+    payload: UsuarioSenhaUpdate,
+    _admin: Usuario = Depends(exigir_admin),
+    db: Session = Depends(get_db),
+):
+    """Redefine a senha de um usuário existente (restrito a admin)."""
+    usuario = db.get(Usuario, usuario_id)
+    if not usuario:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+
+    usuario.senha_hash = gerar_hash_senha(payload.nova_senha)
+    db.commit()
+    db.refresh(usuario)
+    return usuario

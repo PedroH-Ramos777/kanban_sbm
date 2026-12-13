@@ -66,7 +66,7 @@ def _resolver_caminho_seguro(caminho_arquivo: str) -> Path:
 async def enviar_anexo_pdf(
     op_id: int,
     arquivo: UploadFile = File(...),
-    _admin=Depends(exigir_admin),
+    _usuario=Depends(obter_usuario_atual),
     db: Session = Depends(get_db),
 ):
     """Recebe um desenho técnico em PDF, valida e vincula à OP."""
