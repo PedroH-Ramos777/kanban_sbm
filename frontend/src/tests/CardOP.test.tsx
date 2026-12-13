@@ -107,4 +107,45 @@ describe("CardOP", () => {
     expect(img).toHaveAttribute("src", "/api/ops/9/logo?v=abc");
     expect(img).toHaveClass("max-h-28");
   });
+
+  it("separa cabeçalho em duas linhas na operacao sem min-w-0 para impedir sobreposição", () => {
+    const op = criarOPMock({
+      id: 15,
+      codigo_op: "OP-0015",
+      status_macro: "em_producao",
+      avanco_percentual: 62.5,
+      possui_logo: true,
+      logo_url: "/api/ops/15/logo?v=xyz",
+      semaforo: {
+        nivel: "atencao",
+        cor: "amarelo",
+        texto: "1 dia útil restante",
+        dias_uteis: 1,
+      },
+    });
+
+    render(
+      <CardOP
+        op={op}
+        variante="operacao"
+        onVerHistorico={vi.fn()}
+        onEditar={vi.fn()}
+        onExcluir={vi.fn()}
+      />
+    );
+
+    const badgeCodigo = screen.getByText("OP-0015");
+    const badgePrazo = screen.getByText("1 dia útil restante");
+    expect(badgeCodigo).toBeInTheDocument();
+    expect(badgePrazo).toBeInTheDocument();
+    expect(screen.getByText("62.5%")).toBeInTheDocument();
+    expect(screen.getByText("Logo")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Ver histórico de alterações da OP-0015/i })
+    ).toBeInTheDocument();
+
+    // Código da OP (linha 1) e badge de prazo (linha 2) não dividem o mesmo container flex encolhível
+    expect(badgeCodigo.parentElement).not.toBe(badgePrazo.parentElement);
+    expect(badgeCodigo.parentElement).not.toHaveClass("min-w-0");
+  });
 });

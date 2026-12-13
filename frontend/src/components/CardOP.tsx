@@ -117,53 +117,63 @@ export function CardOP({
 
       {/* 2. Conteúdo Principal */}
       <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-3.5">
-        {/* Linha Superior: Código OP + Barra de Progresso + % + Badge de Prazo + Ações */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <span
-              className={`shrink-0 rounded border px-2 py-0.5 text-sm font-bold tabular-nums ${estiloMacro.badgeCodigo}`}
-            >
-              {op.codigo_op}
-            </span>
-
-            {mostrarProgresso && (
-              <>
-                <div className="h-2 min-w-[56px] max-w-[140px] flex-1 overflow-hidden rounded-full bg-slate-200">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${estiloMacro.barraProgresso}`}
-                    style={{
-                      width: `${Math.min(100, Math.max(0, op.avanco_percentual))}%`,
-                    }}
-                  />
-                </div>
-                <span className="shrink-0 text-sm font-bold tabular-nums text-slate-800">
-                  {op.avanco_percentual}%
-                </span>
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {/* Na TV exibe apenas um selo discreto indicando anexo PDF */}
-            {ehTV && op.possui_anexo && (
+        {ehTV ? (
+          /* Cabeçalho compacto do Card na TV (sem botões de ação; quebra linha sem sobrepor em TVs HD) */
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span
-                title="OP possui desenho técnico em PDF"
-                className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600"
+                className={`shrink-0 rounded border px-2 py-0.5 text-sm font-bold tabular-nums ${estiloMacro.badgeCodigo}`}
               >
-                <Paperclip className="h-3 w-3" />
-                {op.total_anexos > 1 ? `${op.total_anexos} PDFs` : "PDF"}
+                {op.codigo_op}
               </span>
-            )}
 
-            <span
-              className={`whitespace-nowrap rounded border px-2 py-0.5 text-xs font-semibold ${classeBadgePrazo}`}
-            >
-              {textoBadgePrazo}
-            </span>
+              {mostrarProgresso && (
+                <div className="flex items-center gap-2">
+                  <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-200 sm:w-28">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${estiloMacro.barraProgresso}`}
+                      style={{
+                        width: `${Math.min(100, Math.max(0, op.avanco_percentual))}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="shrink-0 text-sm font-bold tabular-nums text-slate-800">
+                    {op.avanco_percentual}%
+                  </span>
+                </div>
+              )}
+            </div>
 
-            {/* Ícones discretos de histórico/edição/exclusão no canto superior direito da tela /operacao */}
-            {!ehTV && (
-              <>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {op.possui_anexo && (
+                <span
+                  title="OP possui desenho técnico em PDF"
+                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600"
+                >
+                  <Paperclip className="h-3 w-3" />
+                  {op.total_anexos > 1 ? `${op.total_anexos} PDFs` : "PDF"}
+                </span>
+              )}
+
+              <span
+                className={`whitespace-nowrap rounded border px-2 py-0.5 text-xs font-semibold ${classeBadgePrazo}`}
+              >
+                {textoBadgePrazo}
+              </span>
+            </div>
+          </div>
+        ) : (
+          /* Cabeçalho em 2 linhas na Operação (/operacao): evita sobreposição entre código, prazo, barra de progresso e ícones */
+          <div className="flex flex-col gap-2">
+            {/* Linha 1: Código da OP (+ selo Logo) à esquerda e ícones de ação à direita */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`shrink-0 rounded border px-2 py-0.5 text-sm font-bold tabular-nums ${estiloMacro.badgeCodigo}`}
+                >
+                  {op.codigo_op}
+                </span>
+
                 {logoUrl && (
                   <span
                     title="OP possui logomarca do cliente"
@@ -173,6 +183,9 @@ export function CardOP({
                     Logo
                   </span>
                 )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-0.5">
                 {onVerHistorico && (
                   <button
                     type="button"
@@ -204,10 +217,35 @@ export function CardOP({
                     <Trash2 className="h-4 w-4" />
                   </button>
                 )}
-              </>
-            )}
+              </div>
+            </div>
+
+            {/* Linha 2: Contagem de prazo à esquerda e barra de progresso + % à direita */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                className={`whitespace-nowrap rounded border px-2 py-0.5 text-xs font-semibold ${classeBadgePrazo}`}
+              >
+                {textoBadgePrazo}
+              </span>
+
+              {mostrarProgresso && (
+                <div className="flex min-w-[120px] flex-1 items-center justify-end gap-2">
+                  <div className="h-2 max-w-[160px] flex-1 overflow-hidden rounded-full bg-slate-200">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${estiloMacro.barraProgresso}`}
+                      style={{
+                        width: `${Math.min(100, Math.max(0, op.avanco_percentual))}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="shrink-0 text-xs font-bold tabular-nums text-slate-800">
+                    {op.avanco_percentual}%
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Corpo: Cliente, Peças e Entrega (2 colunas na TV quando houver logomarca válida) */}
         <div
