@@ -30,3 +30,19 @@ docker exec -e PGPASSWORD="$POSTGRES_PASSWORD" sbm_kanban_db dropdb -U "$POSTGRE
 - **IPv4 estático:** manter sempre anexado à instância (IPv4 estático **desanexado/ocioso** gera cobrança por hora).
 - **Monitoramento HTTP:** apontar verificador externo (ex.: UptimeRobot gratuito ou Lightsail alarm) para `GET https://<seu-dominio>/api/health` a cada 5 minutos (`status == "ok"` e `database == "connected"`).
 - **Rotação de Logs Docker:** já configurada em `docker-compose.prod.yml` (`max-size: 10m`, `max-file: 3`).
+
+## 3. CI/CD (GitHub Actions) e Rollback
+- O workflow `.github/workflows/ci-deploy.yml` roda automaticamente `pytest`, `vitest`, `tsc`/`vite build` e validação do `docker-compose.prod.yml` a cada `push`.
+- Para habilitar o **Deploy Controlado** (`workflow_dispatch` digitando `DEPLOY`), cadastre em **GitHub -> Settings -> Secrets and variables -> Actions**:
+  - `LIGHTSAIL_HOST`: IPv4 estático ou domínio da instância.
+  - `LIGHTSAIL_USER`: `ubuntu`
+  - `LIGHTSAIL_SSH_KEY`: chave privada SSH dedicada para deploy.
+  - `LIGHTSAIL_PROJECT_DIR`: `/home/ubuntu/kanban_sbm`
+- **Rollback rápido:** antes de cada deploy o workflow executa `backup_postgres_s3.sh`. Em caso de falha pós-deploy, volte para o commit anterior (`git checkout <commit_estavel>`) e execute `docker compose -f docker-compose.prod.yml up -d --build` (e, se houve migração de banco incompatível, restaure com `./scripts/restaurar_postgres.sh`).
+
+## 4. Checklist de Go-Live na Fábrica (Conde – PB)
+- [ ] Criar pelo menos 2 usuários reais (1 Admin + 1 Operador) e validar registro em `historico_op`.
+- [ ] Criar OP com PDF e logomarca via celular no **4G** e confirmar aparição na TV em **< 3 segundos**.
+- [ ] Desconectar a internet da TV por **2 minutos**: confirmar cards + logomarcas visíveis, selo `OFFLINE (última att: HH:MM)` e retorno automático para `AO VIVO` sem F5.
+- [ ] Validar `backup_postgres_s3.sh` + restauração em banco temporário.
+

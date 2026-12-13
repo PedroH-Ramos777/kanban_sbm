@@ -1,0 +1,101 @@
+# ==============================================================================
+# .github/workflows/ci-deploy.yml — CI Automático + Deploy Controlado Lightsail
+# ==============================================================================
+# 1. `ci`: roda automaticamente a cada push/PR na branch `main` (pytest, vitest,
+#    TypeScript/Vite build e validação do docker-compose.prod.yml).
+# 2. `deploy`: acionado manualmente (`workflow_dispatch`) com aprovação no
+#    environment `production`, evitando deploys acidentais.
+# ==============================================================================
+
+name: CI e Deploy Controlado (AWS Lightsail)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      confirmar_deploy:
+        description: "Digite DEPLOY para atualizar a instância Lightsail"
+        required: true
+        default: "CI_ONLY"
+
+jobs:
+  backend-tests:
+    name: Backend (pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+      - name: Executar testes backend
+        run: pytest -v
+
+  frontend-tests:
+    name: Frontend (vitest + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar dependências
+        run: npm ci
+      - name: Executar testes frontend
+        run: npm test -- --run
+      - name: Validar build TypeScript e Vite
+        run: npm run build
+
+  compose-check:
+    name: Validar Docker Compose Produção
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar sintaxe de docker-compose.prod.yml
+        run: |
+          cp .env.example .env
+          docker compose -f docker-compose.prod.yml config --quiet
+
+  deploy-lightsail:
+    name: Deploy Controlado AWS Lightsail
+    needs: [backend-tests, frontend-tests, compose-check]
+    if: github.event_name == 'workflow_dispatch' && inputs.confirmar_deploy == 'DEPLOY'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Atualizar instância via SSH com backup prévio e healthcheck
+        env:
+          SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          SSH_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+          SSH_USER: ${{ secrets.LIGHTSAIL_USER }}
+          PROJECT_DIR: ${{ secrets.LIGHTSAIL_PROJECT_DIR }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/lightsail_key
+          chmod 600 ~/.ssh/lightsail_key
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/lightsail_key "${SSH_USER:-ubuntu}@${SSH_HOST}" bash -s << 'REMOTE'
+            set -euo pipefail
+            cd "${PROJECT_DIR:-/home/ubuntu/kanban_sbm}"
+            ./scripts/backup_postgres_s3.sh
+            git fetch origin main
+            git checkout main
+            git pull --ff-only origin main
+            docker compose -f docker-compose.prod.yml up -d --build
+            sleep 5
+            docker exec sbm_kanban_api python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/api/health', timeout=5).read().decode())"
+          REMOTE
