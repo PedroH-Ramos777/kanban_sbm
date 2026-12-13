@@ -1,0 +1,40 @@
+# ==============================================================================
+# deploy/caddy/Caddyfile — Proxy Reverso HTTPS Automático (Let's Encrypt)
+# ==============================================================================
+# Variáveis esperadas via ambiente do container:
+#   - DOMAIN_NAME: ex. kanban.sbmfundicao.com.br (ou ":80" em teste sem domínio)
+#   - ACME_EMAIL:  e-mail para avisos de expiração/renovação Let's Encrypt
+# ==============================================================================
+
+{
+	email {$ACME_EMAIL:admin@sbmfundicao.com.br}
+}
+
+{$DOMAIN_NAME::80} {
+	encode zstd gzip
+
+	# Cabeçalhos básicos de defesa em profundidade
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Stream SSE da TV sem qualquer buffering no proxy
+	handle /api/painel/stream* {
+		reverse_proxy backend:8000 {
+			flush_interval -1
+			transport http {
+				read_timeout 24h
+			}
+		}
+	}
+
+	# Demais rotas (/api/* e SPA React /tv, /operacao, /login) passam pelo Nginx
+	handle {
+		reverse_proxy frontend:80 {
+			flush_interval -1
+		}
+	}
+}

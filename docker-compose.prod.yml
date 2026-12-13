@@ -1,0 +1,122 @@
+# ==============================================================================
+# docker-compose.prod.yml — Produção Segura na AWS Lightsail (SBM Fundição)
+# ==============================================================================
+# Diferenças em relação ao docker-compose.yml local:
+#   1. NÃO publica as portas 5432 (PostgreSQL) nem 8000 (FastAPI) na internet.
+#   2. Expõe apenas 80 e 443 via Caddy com HTTPS Let's Encrypt automático.
+#   3. Mantém 1 worker Uvicorn para preservar o broadcast SSE em memória.
+#   4. Define limites de RAM e rotação de logs para instância Lightsail 2 GB.
+#
+# Uso na instância Lightsail:
+#   docker compose -f docker-compose.prod.yml up -d --build
+# ==============================================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: sbm_kanban_db
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: ${TZ:-America/Fortaleza}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - sbm_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sbm_kanban_api
+    restart: unless-stopped
+    mem_limit: 768m
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    # 1 worker garante que todos os clientes SSE compartilhem o mesmo gerenciador em memória
+    command: ["sh", "-c", "alembic upgrade head && python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1"]
+    volumes:
+      - ./storage/pdfs:/app/storage/pdfs
+      - ./storage/logos:/app/storage/logos
+    networks:
+      - sbm_internal
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: sbm_kanban_web
+    restart: unless-stopped
+    mem_limit: 128m
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - sbm_internal
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: sbm_kanban_proxy
+    restart: unless-stopped
+    mem_limit: 128m
+    depends_on:
+      - frontend
+      - backend
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME:-:80}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@sbmfundicao.com.br}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - sbm_internal
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  sbm_internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
